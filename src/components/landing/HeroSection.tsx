@@ -56,7 +56,7 @@ export function HeroSection({ onInspectWorker }: HeroSectionProps) {
               <Sparkles className="h-3.5 w-3.5 text-orange-400" aria-hidden="true" />
               <span>{t.hero.badge}</span>
               <span className="hidden text-orange-400/70 sm:inline">•</span>
-              <span className="hidden text-slate-300 sm:inline">Gemini AI + Supabase</span>
+              <span className="hidden text-slate-300 sm:inline">AI Skill Matching &amp; QR KAAM-ID</span>
             </div>
 
             <h1 className="font-display mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">

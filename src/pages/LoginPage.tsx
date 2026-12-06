@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, Eye, EyeOff, Info, LogIn, ShieldCheck } from 'lucide-react'
+import { AlertCircle, ArrowRight, Eye, EyeOff, Info, LogIn } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { FormField, INPUT_BASE_CLASS, INPUT_ERROR_CLASS } from '../components/common/FormField'
@@ -49,9 +49,9 @@ export function LoginPage() {
           aria-live="polite"
           className="rounded-3xl border border-white/15 bg-[#0B1429]/95 p-8 text-center shadow-2xl"
         >
-          <p className="font-display text-lg font-bold text-white">Verifying session</p>
+          <p className="font-display text-lg font-bold text-white">Loading account</p>
           <p className="mt-2 text-sm text-slate-300">
-            Checking your KAAM-SETU Supabase session...
+            Loading your KAAM-SETU account...
           </p>
         </div>
       </section>
@@ -102,19 +102,8 @@ export function LoginPage() {
             Sign In to <span className="gradient-text-brand">KAAM-SETU</span>
           </h1>
           <p className="mt-2 text-sm text-slate-300">
-            Access your Worker KAAM-ID or Customer dashboard with your registered credentials.
+            Access your Worker KAAM-ID or Customer dashboard.
           </p>
-        </div>
-
-        <div className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/8 px-4 py-3 text-xs leading-relaxed text-emerald-100 sm:text-sm">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
-          <div>
-            <span className="font-semibold text-emerald-200">Supabase Auth Session: </span>
-            <span className="text-emerald-100/90">
-              Sign in with your registered email and password. Sessions remain active securely
-              across refreshes.
-            </span>
-          </div>
         </div>
 
         {isSupabaseConfigured === false && (

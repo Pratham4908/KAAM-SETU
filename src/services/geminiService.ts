@@ -300,64 +300,108 @@ export async function enhancePortfolioProjectWithAi(
   return fallbackEnhancePortfolioProject(projectNotes)
 }
 
+const REQUIREMENT_STOPWORDS = new Set([
+  'a', 'an', 'the', 'in', 'on', 'at', 'for', 'to', 'of', 'with', 'and', 'or', 'near',
+  'need', 'needed', 'want', 'wanted', 'looking', 'find', 'hire', 'worker', 'workers',
+  'work', 'job', 'urgent', 'experienced', 'good', 'best', 'local', 'me', 'se', 'hai',
+  'chahiye', 'hava', 'kaam', 'karigar',
+])
+
 export function fallbackRecommendWorkers(
   requirement: string,
   workers: WorkerProfile[]
 ): AiWorkerRecommendationResult {
-  const tokens = requirement
-    .toLowerCase()
+  const normalizedReq = requirement.trim().toLowerCase()
+  const tokens = normalizedReq
     .split(/[\s,.;:!?()/\\-]+/)
-    .filter((t) => t.length >= 2)
+    .filter((t) => t.length >= 2 && !REQUIREMENT_STOPWORDS.has(t))
 
   const matchedTrade = TRADE_KEYWORDS.find((t) =>
-    t.keywords.some((kw) => requirement.toLowerCase().includes(kw))
+    t.keywords.some((kw) => normalizedReq.includes(kw))
   )
 
   const scored: AiWorkerRecommendationItem[] = workers
-    .map((w) => {
-      let score = 48
+    .flatMap((w) => {
+      let relevanceScore = 0
       const reasons: string[] = []
 
-      if (matchedTrade && w.categoryId === matchedTrade.categoryId) {
-        score += 24
+      const isTradeMatch = Boolean(matchedTrade && w.categoryId === matchedTrade.categoryId)
+      if (isTradeMatch) {
+        relevanceScore += 62
         reasons.push(`Direct ${w.tradeTitle} trade match`)
       }
 
       const haystack = `${w.name} ${w.tradeTitle} ${w.city} ${w.locality ?? ''} ${w.skills.join(' ')} ${w.bio}`.toLowerCase()
-      const tokenHits = tokens.filter((tok) => haystack.includes(tok))
-      if (tokenHits.length > 0) {
-        score += Math.min(18, tokenHits.length * 5)
-        reasons.push(`Matches ${tokenHits.slice(0, 3).join(', ')}`)
+      const nonCityTokens = tokens.filter((tok) => !INDIAN_CITIES.some((c) => c.toLowerCase() === tok))
+      const skillHits = nonCityTokens.filter((tok) => haystack.includes(tok))
+      const cityHits = tokens.filter(
+        (tok) =>
+          INDIAN_CITIES.some((c) => c.toLowerCase() === tok) &&
+          `${w.city} ${w.locality ?? ''}`.toLowerCase().includes(tok)
+      )
+
+      const hasRequestedTradeSkill = Boolean(
+        matchedTrade &&
+          matchedTrade.keywords.some((kw) =>
+            `${w.tradeTitle} ${w.skills.join(' ')}`.toLowerCase().includes(kw)
+          )
+      )
+
+      if (skillHits.length > 0) {
+        relevanceScore += isTradeMatch
+          ? Math.min(20, skillHits.length * 7)
+          : Math.min(60, 46 + skillHits.length * 10)
+        reasons.push(`Matches ${skillHits.slice(0, 3).join(', ')}`)
       }
 
+      if (matchedTrade && !isTradeMatch && !hasRequestedTradeSkill) {
+        return []
+      }
+      if (!matchedTrade && skillHits.length === 0) {
+        return []
+      }
+
+      if (cityHits.length > 0) {
+        relevanceScore += 8
+        reasons.push(`Located in ${w.city}`)
+      }
       if (w.portfolioSamples.length > 0) {
-        score += 6
+        relevanceScore += 6
         reasons.push(`${w.portfolioSamples.length} portfolio sample${w.portfolioSamples.length > 1 ? 's' : ''}`)
       }
       if (w.reviewCount > 0 && w.rating >= 4) {
-        score += 6
+        relevanceScore += 5
         reasons.push(`${w.rating.toFixed(1)}★ rated`)
       }
       if (w.availability === 'Available This Week') {
-        score += 4
+        relevanceScore += 4
         reasons.push('Available this week')
       }
 
-      return {
-        workerId: w.id,
-        matchScore: Math.min(99, score),
-        reason: reasons.length > 0 ? reasons.join(' · ') : `${w.experienceYears} yrs experience in ${w.city}`,
+      const finalScore = Math.min(99, relevanceScore)
+      if (finalScore < 45) {
+        return []
       }
+
+      return [
+        {
+          workerId: w.id,
+          matchScore: finalScore,
+          reason: reasons.length > 0 ? reasons.join(' · ') : `${w.experienceYears} yrs experience in ${w.city}`,
+        },
+      ]
     })
     .sort((a, b) => b.matchScore - a.matchScore)
     .slice(0, 4)
+
+  const tradeHint = matchedTrade ? matchedTrade.defaultTitle : requirement.trim()
 
   return {
     source: 'smart-fallback',
     summary:
       scored.length > 0
-        ? `Ranked top ${scored.length} worker${scored.length === 1 ? '' : 's'} by trade alignment, skill keywords, portfolio proof, and availability.`
-        : 'No matching workers found in the directory.',
+        ? `Ranked top ${scored.length} matching worker${scored.length === 1 ? '' : 's'} by trade alignment, skills, portfolio proof, and availability.`
+        : `No registered workers currently match "${tradeHint}". Available profiles in the directory belong to other trades.`,
     recommendations: scored,
   }
 }
@@ -399,12 +443,15 @@ export async function recommendWorkersWithAi(
         matchScore: Math.max(1, Math.min(100, Math.round(Number(r.matchScore) || 75))),
         reason: r.reason?.trim() || 'Recommended match',
       }))
-    if (cleaned.length > 0) {
-      return {
-        source: 'gemini-2.5-flash',
-        summary: remote.data.summary?.trim() || 'Recommended by Gemini AI based on skills & portfolio.',
-        recommendations: cleaned,
-      }
+      .filter((r) => r.matchScore >= 45)
+    return {
+      source: 'gemini-2.5-flash',
+      summary:
+        remote.data.summary?.trim() ||
+        (cleaned.length > 0
+          ? 'Recommended by Gemini AI based on trade, skills, and portfolio.'
+          : 'No registered workers matched this requirement.'),
+      recommendations: cleaned,
     }
   }
 

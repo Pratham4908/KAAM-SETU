@@ -10,7 +10,7 @@ const supabasePublishableKey = typeof rawKey === 'string' ? rawKey.trim() : ''
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabasePublishableKey)
 
 export const SUPABASE_CONFIG_ERROR =
-  'Supabase is not configured on this deployment. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in your environment variables and redeploy.'
+  'Authentication and live data services are temporarily unavailable. Please try again later.'
 
 function createUnconfiguredError() {
   return {

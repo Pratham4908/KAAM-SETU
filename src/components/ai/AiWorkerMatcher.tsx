@@ -19,8 +19,8 @@ export function AiWorkerMatcher({ workers }: AiWorkerMatcherProps) {
   const handleMatch = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError(null)
-    if (requirement.trim().length < 6) {
-      setError('Describe what work you need done (e.g. "2BHK wiring and inverter setup in Pune").')
+    if (requirement.trim().length < 3) {
+      setError('Enter a trade or work requirement (e.g. "plumber" or "2BHK wiring in Pune").')
       return
     }
     if (workers.length === 0) {
@@ -93,7 +93,7 @@ export function AiWorkerMatcher({ workers }: AiWorkerMatcherProps) {
         </p>
       )}
 
-      {result && result.recommendations.length > 0 && (
+      {result && (
         <div className="mt-4 space-y-3 border-t border-white/10 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-slate-200">{result.summary}</span>
@@ -104,34 +104,40 @@ export function AiWorkerMatcher({ workers }: AiWorkerMatcherProps) {
             </span>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            {result.recommendations.map((rec) => {
-              const worker = workers.find((w) => w.id === rec.workerId)
-              if (!worker) return null
-              return (
-                <div
-                  key={rec.workerId}
-                  className="flex items-start justify-between gap-3 rounded-xl border border-pink-500/25 bg-[#060B18]/90 p-3.5"
-                >
-                  <div className="min-w-0">
-                    <Link
-                      to={`/worker/${worker.id}`}
-                      className="font-display block truncate text-sm font-bold text-white hover:text-orange-300"
-                    >
-                      {worker.name}
-                    </Link>
-                    <p className="text-xs font-medium text-orange-300">
-                      {worker.tradeTitle} · ₹{worker.dailyRateInr}/day
-                    </p>
-                    <p className="mt-1 text-xs text-slate-300">{rec.reason}</p>
+          {result.recommendations.length === 0 ? (
+            <div className="rounded-xl border border-amber-500/25 bg-amber-500/8 px-4 py-3 text-xs text-amber-200">
+              No workers matched this trade or skill query among the currently registered profiles.
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {result.recommendations.map((rec) => {
+                const worker = workers.find((w) => w.id === rec.workerId)
+                if (!worker) return null
+                return (
+                  <div
+                    key={rec.workerId}
+                    className="flex items-start justify-between gap-3 rounded-xl border border-pink-500/25 bg-[#060B18]/90 p-3.5"
+                  >
+                    <div className="min-w-0">
+                      <Link
+                        to={`/worker/${worker.id}`}
+                        className="font-display block truncate text-sm font-bold text-white hover:text-orange-300"
+                      >
+                        {worker.name}
+                      </Link>
+                      <p className="text-xs font-medium text-orange-300">
+                        {worker.tradeTitle} · ₹{worker.dailyRateInr}/day
+                      </p>
+                      <p className="mt-1 text-xs text-slate-300">{rec.reason}</p>
+                    </div>
+                    <span className="shrink-0 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-xs font-extrabold text-emerald-300">
+                      {rec.matchScore}% Fit
+                    </span>
                   </div>
-                  <span className="shrink-0 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-xs font-extrabold text-emerald-300">
-                    {rec.matchScore}% Fit
-                  </span>
-                </div>
-              )
-            })}
-          </div>
+                )
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>

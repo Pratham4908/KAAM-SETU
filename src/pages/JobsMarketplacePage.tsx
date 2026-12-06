@@ -338,7 +338,7 @@ export function JobsMarketplacePage() {
             <StateFeedback
               variant="loading"
               title="Loading open jobs"
-              description="Fetching available opportunities from Supabase..."
+              description="Loading available opportunities..."
               skeletonCount={3}
             />
           ) : viewState === 'error' ? (

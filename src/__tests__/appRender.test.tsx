@@ -26,7 +26,7 @@ describe('Deployment Resilience & Root Rendering', () => {
       password: 'Password123',
     })
     expect(signInRes.data).toBeNull()
-    expect(signInRes.error?.message).toContain('VITE_SUPABASE_URL')
+    expect(signInRes.error?.message).toContain('temporarily unavailable')
 
     const { App } = await import('../App')
     render(
@@ -37,6 +37,29 @@ describe('Deployment Resilience & Root Rendering', () => {
 
     expect(await screen.findByText('Create Worker Identity')).toBeInTheDocument()
     expect(screen.getAllByText(/Har Worker Ko Kaam/i).length).toBeGreaterThan(0)
+  })
+
+  it('does not display internal auth credentials or backend config strings on /login or /register', async () => {
+    vi.resetModules()
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co')
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test_key')
+    Object.defineProperty(window, 'scrollTo', {
+      value: vi.fn(),
+      writable: true,
+    })
+
+    const { App } = await import('../App')
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <App />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText(/Access your Worker KAAM-ID/i)).toBeInTheDocument()
+    expect(screen.queryByText(/Supabase Auth Session/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/registered credentials/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/VITE_SUPABASE_URL/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/PostgreSQL/i)).not.toBeInTheDocument()
   })
 
   it('renders AppErrorBoundary fallback UI instead of blank screen on child render error', () => {

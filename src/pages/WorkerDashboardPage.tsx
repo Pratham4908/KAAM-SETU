@@ -300,7 +300,7 @@ export function WorkerDashboardPage() {
       setPhotoFile(null)
       setRemovePhoto(false)
       setIsEditingProfile(false)
-      setStatusBanner('Your worker profile has been saved to Supabase.')
+      setStatusBanner('Your worker profile has been saved.')
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to save profile.')
     } finally {

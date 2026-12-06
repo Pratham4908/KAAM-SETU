@@ -99,7 +99,7 @@ export function formatSupabaseError(error: unknown, fallback: string): Error {
       return new Error('An account with this email address is already registered. Please sign in.')
     }
     if (code === 'invalid_credentials' || lower.includes('invalid login credentials')) {
-      return new Error('Invalid email or password. Please check your credentials and try again.')
+      return new Error('Invalid email or password. Please try again.')
     }
     if (code === 'email_not_confirmed' || lower.includes('email not confirmed')) {
       return new Error(

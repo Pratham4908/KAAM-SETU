@@ -8,7 +8,6 @@ import {
   Hammer,
   MailCheck,
   Plus,
-  ShieldCheck,
   Trash2,
   UserCheck,
   Users,
@@ -309,17 +308,6 @@ export function RegisterPage() {
             <span className="gradient-text-brand">{t.register.titleHighlight}</span>
           </h1>
           <p className="mt-2.5 text-sm text-slate-300 sm:text-base">{t.register.subtitle}</p>
-        </div>
-
-        <div className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/8 px-4 py-3 text-xs leading-relaxed text-emerald-100 sm:text-sm">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
-          <div>
-            <span className="font-semibold text-emerald-200">Secured by Supabase Auth: </span>
-            <span className="text-emerald-100/90">
-              Accounts, profiles, portfolios, and jobs are persisted in PostgreSQL with Row Level
-              Security.
-            </span>
-          </div>
         </div>
 
         {user && (
@@ -817,7 +805,7 @@ export function RegisterPage() {
                   id="reg-photo"
                   label="Profile Photograph (Optional)"
                   error={photoError ?? undefined}
-                  hint="JPG, PNG, or WebP. Uploaded securely to Supabase Storage."
+                  hint="JPG, PNG, or WebP photo up to 5 MB."
                 >
                   <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-dashed border-white/15 bg-[#060B18]/80 p-4">
                     {photoDataUrl ? (

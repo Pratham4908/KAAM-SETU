@@ -121,7 +121,7 @@ export function AiProfileAssistant({ onApplyProfile, className }: AiProfileAssis
       setStatusMessage(
         generated.source === 'gemini-2.5-flash'
           ? 'Profile auto-filled using Gemini 2.5 Flash AI.'
-          : 'Profile structured with KAAM-SETU Smart Multilingual Parser (ready for Gemini API key in Supabase Edge Functions).'
+          : 'Profile structured with KAAM-SETU Smart Multilingual Parser.'
       )
     } catch {
       setErrorMessage('Unable to generate profile suggestions right now.')

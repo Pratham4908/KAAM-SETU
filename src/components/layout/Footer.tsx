@@ -27,7 +27,7 @@ export function Footer() {
 
             <div className="mt-6 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#0B1429] px-3.5 py-2 text-xs text-slate-300">
               <ShieldCheck className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-              <span>Powered by Supabase Auth, PostgreSQL &amp; Row Level Security</span>
+              <span>Privacy-first identities · Contact numbers stay protected until hire</span>
             </div>
           </div>
 
@@ -122,8 +122,8 @@ export function Footer() {
                 </li>
               </ul>
               <p className="mt-4 text-xs leading-relaxed text-slate-500">
-                Sample showcase cards on the landing page demonstrate trades, while the
-                directory, jobs, and dashboards run live on Supabase.
+                Sample showcase cards on the landing page demonstrate trades alongside live
+                worker profiles, job postings, and dashboards.
               </p>
             </div>
           </div>
@@ -132,7 +132,7 @@ export function Footer() {
         <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
           <p>&copy; {currentYear} KAAM-SETU. Built for India’s Skilled Workforce.</p>
           <p className="font-mono text-[11px] text-slate-400">
-            React + TypeScript + Tailwind CSS + Supabase
+            KAAM-SETU · Bharat Skilled Workforce Ecosystem
           </p>
         </div>
       </div>

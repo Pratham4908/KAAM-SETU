@@ -216,7 +216,7 @@ export function CustomerDashboardPage() {
     try {
       await updateCustomerProfile(payload)
       setIsEditingProfile(false)
-      setStatusBanner('Customer profile updated in Supabase.')
+      setStatusBanner('Customer profile updated.')
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Could not update profile.')
     } finally {
@@ -995,7 +995,7 @@ export function CustomerDashboardPage() {
                     Saved Workers ({savedWorkers.length})
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-400">
-                    Your shortlisted skilled workers persisted in Supabase.
+                    Your shortlisted skilled workers saved for quick hiring.
                   </p>
                 </div>
                 <Link

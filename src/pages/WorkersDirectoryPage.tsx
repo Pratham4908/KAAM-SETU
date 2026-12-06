@@ -328,7 +328,7 @@ export function WorkersDirectoryPage() {
             <StateFeedback
               variant="loading"
               title="Loading registered workers"
-              description="Fetching live worker profiles from Supabase..."
+              description="Loading live worker profiles..."
               skeletonCount={6}
             />
           ) : viewState === 'error' ? (
@@ -343,7 +343,7 @@ export function WorkersDirectoryPage() {
             <StateFeedback
               variant="empty"
               title="No registered workers in the database yet"
-              description="Be the first karigar to create a Supabase-backed worker profile, or inspect the 6 sample showcase cards on the landing page."
+              description="Be the first karigar to create a verified worker profile, or inspect the 6 sample showcase cards on the landing page."
               actionLabel="Explore Sample Showcase"
               onAction={() => navigate('/#featured-workers')}
             />

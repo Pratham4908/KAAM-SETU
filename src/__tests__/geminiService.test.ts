@@ -154,7 +154,7 @@ describe('Gemini AI Edge Function Integration & Fallback', () => {
     expect(enhanced.verificationTip.length).toBeGreaterThan(10)
   })
 
-  it('ranks workers by trade alignment and skills when recommending', async () => {
+  it('ranks only relevant workers and excludes unrelated trades (e.g. electrician for plumber query)', async () => {
     mockInvoke.mockResolvedValueOnce({
       data: { ok: false, source: 'unconfigured' },
       error: null,
@@ -166,9 +166,36 @@ describe('Gemini AI Edge Function Integration & Fallback', () => {
       'en'
     )
 
-    expect(rec.recommendations.length).toBe(2)
+    expect(rec.recommendations.length).toBe(1)
     expect(rec.recommendations[0].workerId).toBe('w-elec-1')
-    expect(rec.recommendations[0].matchScore).toBeGreaterThan(rec.recommendations[1].matchScore)
+    expect(rec.recommendations[0].matchScore).toBeGreaterThanOrEqual(70)
+
+    mockInvoke.mockResolvedValueOnce({
+      data: { ok: false, source: 'unconfigured' },
+      error: null,
+    })
+
+    const onlyElectrician = [SAMPLE_WORKERS_LIST[0]]
+    const noPlumberRec = await recommendWorkersWithAi('plumber', onlyElectrician, 'en')
+    expect(noPlumberRec.recommendations).toEqual([])
+    expect(noPlumberRec.summary).toMatch(/No registered workers/i)
+
+    mockInvoke.mockResolvedValueOnce({
+      data: {
+        ok: true,
+        source: 'gemini-2.5-flash',
+        data: {
+          summary: 'No matching plumbers are registered right now.',
+          recommendations: [],
+        },
+      },
+      error: null,
+    })
+
+    const liveEmptyRec = await recommendWorkersWithAi('plumber', onlyElectrician, 'en')
+    expect(liveEmptyRec.source).toBe('gemini-2.5-flash')
+    expect(liveEmptyRec.recommendations).toEqual([])
+    expect(liveEmptyRec.summary).toContain('No matching plumbers')
   })
 
   it('computes worker job fit score and tailored proposal pitch', async () => {

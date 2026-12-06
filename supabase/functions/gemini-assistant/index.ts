@@ -137,10 +137,14 @@ Language preference: ${localeName}.`,
     case 'recommend_workers': {
       const requirement = String(body.requirement ?? '').trim().slice(0, MAX_PROMPT_CHARS)
       const workers = Array.isArray(body.workers) ? body.workers.slice(0, 20) : []
-      if (requirement.length < 6 || workers.length === 0) return null
+      if (requirement.length < 3 || workers.length === 0) return null
       return {
         prompt: `You are KAAM-SETU AI Hiring & Skill Matcher.
-Rank up to 4 best matching workers for this customer requirement and explain concise, practical match reasons based strictly on skills, experience, location, rate, ratings, and portfolio count.
+Evaluate the customer's requirement and return up to 4 genuinely matching workers.
+STRICT RELEVANCE RULES:
+1. NEVER recommend workers from an unrelated trade just to fill slots (for example, do NOT recommend an electrician for a plumber requirement, or a painter for a carpentry requirement).
+2. Only include workers whose categoryId, tradeTitle, or skills truly fit the requirement and deserve a matchScore >= 55.
+3. If NO candidate matches the requested trade or skills, return an empty recommendations array [] and explain clearly in summary that no matching worker is registered for that trade yet.
 Customer requirement: """${requirement}"""
 Candidate workers JSON: ${JSON.stringify(workers)}
 Response language for summary and reasons: ${localeName}.`,

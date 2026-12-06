@@ -18,8 +18,8 @@ export function ProtectedRoute({ allowedRole, children }: ProtectedRouteProps) {
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
         <StateFeedback
           variant="loading"
-          title="Checking session"
-          description="Verifying your KAAM-SETU Supabase session..."
+          title="Loading workspace"
+          description="Loading your KAAM-SETU account..."
           skeletonCount={3}
         />
       </section>
