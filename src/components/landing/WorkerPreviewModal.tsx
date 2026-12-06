@@ -180,11 +180,11 @@ export function WorkerPreviewModal({ worker, onClose }: WorkerPreviewModalProps)
               Close
             </button>
             <Link
-              to="/register?role=customer"
+              to={`/worker/${worker.id}`}
               onClick={onClose}
               className="gradient-bg-brand rounded-xl px-4 py-2 text-center text-sm font-semibold text-white shadow-lg shadow-orange-500/20"
             >
-              Hire Roadmap
+              Open Full Profile
             </Link>
           </div>
         </div>

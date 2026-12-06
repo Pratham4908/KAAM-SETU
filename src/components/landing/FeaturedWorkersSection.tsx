@@ -305,15 +305,21 @@ export function FeaturedWorkersSection({
                   </p>
 
                   {/* Card Action */}
-                  <div className="mt-5">
+                  <div className="mt-5 grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => onSelectWorker(worker)}
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-orange-500/35 bg-orange-500/12 px-4 py-2.5 text-sm font-semibold text-orange-200 transition group-hover:border-orange-500/55 group-hover:bg-orange-500/20 group-hover:text-white"
+                      className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-orange-500/35 bg-orange-500/12 px-3 py-2.5 text-xs font-semibold text-orange-200 transition group-hover:border-orange-500/55 group-hover:bg-orange-500/20 group-hover:text-white sm:text-sm"
                     >
-                      <QrCode className="h-4 w-4" aria-hidden="true" />
-                      View Digital ID &amp; Sample Portfolio
+                      <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      Quick QR ID
                     </button>
+                    <Link
+                      to={`/worker/${worker.id}`}
+                      className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-semibold text-slate-100 transition hover:border-orange-500/40 hover:bg-white/10 sm:text-sm"
+                    >
+                      Public Profile
+                    </Link>
                   </div>
                 </article>
               ))}

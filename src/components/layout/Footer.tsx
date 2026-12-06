@@ -27,7 +27,7 @@ export function Footer() {
 
             <div className="mt-6 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#0B1429] px-3.5 py-2 text-xs text-slate-300">
               <ShieldCheck className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-              <span>Milestone 1 · Frontend Foundation &amp; Landing Showcase</span>
+              <span>Milestone 2 · Demo Auth, Dashboards &amp; Worker Profiles</span>
             </div>
           </div>
 
@@ -112,18 +112,18 @@ export function Footer() {
               <ul className="mt-4 space-y-2.5 text-sm">
                 <li>
                   <Link to="/login" className="text-slate-400 transition hover:text-white">
-                    Sign In (Preview)
+                    Demo Sign In
                   </Link>
                 </li>
                 <li>
                   <Link to="/register" className="text-slate-400 transition hover:text-white">
-                    Create Account (Preview)
+                    Create Demo Account
                   </Link>
                 </li>
               </ul>
               <p className="mt-4 text-xs leading-relaxed text-slate-500">
-                Sample worker profiles shown on the landing page are demonstration fixtures
-                for Milestone 1 prior to Supabase backend integration.
+                Registration, login, and dashboards run in local browser demo storage
+                until Supabase backend integration in a later milestone.
               </p>
             </div>
           </div>
@@ -132,7 +132,7 @@ export function Footer() {
         <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
           <p>&copy; {currentYear} KAAM-SETU. Built for India’s Skilled Workforce.</p>
           <p className="font-mono text-[11px] text-slate-400">
-            React + TypeScript + Tailwind CSS · Milestone 1
+            React + TypeScript + Tailwind CSS · Milestone 2 Demo
           </p>
         </div>
       </div>

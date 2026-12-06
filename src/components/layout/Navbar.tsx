@@ -1,6 +1,7 @@
-import { ArrowRight, Menu, X } from 'lucide-react'
+import { ArrowRight, LayoutDashboard, LogOut, Menu, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
 import { cn } from '../../utils/cn'
 import { BrandLogo } from '../common/BrandLogo'
 
@@ -21,8 +22,20 @@ const PRIMARY_NAV_LINKS: NavLinkItem[] = [
 export function Navbar() {
   const [openForLocation, setOpenForLocation] = useState<string | null>(null)
   const { pathname, hash } = useLocation()
+  const navigate = useNavigate()
+  const { user, logout } = useAuth()
   const locationKey = `${pathname}${hash}`
   const mobileMenuOpen = openForLocation === locationKey
+
+  const dashboardPath =
+    user?.role === 'worker' ? '/worker-dashboard' : '/customer-dashboard'
+  const firstName = user?.fullName.trim().split(/\s+/)[0] ?? 'Demo'
+
+  const handleLogout = async () => {
+    setOpenForLocation(null)
+    await logout()
+    navigate('/')
+  }
 
   useEffect(() => {
     if (!mobileMenuOpen) return
@@ -73,19 +86,49 @@ export function Navbar() {
 
         {/* Desktop action buttons */}
         <div className="hidden items-center gap-3 lg:flex">
-          <Link
-            to="/login"
-            className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
-          >
-            Login
-          </Link>
-          <Link
-            to="/register"
-            className="gradient-bg-brand inline-flex items-center gap-1.5 rounded-xl px-4.5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:-translate-y-0.5 hover:shadow-orange-500/35"
-          >
-            Get Started
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
+          {user ? (
+            <>
+              <Link
+                to={dashboardPath}
+                className={cn(
+                  'inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition',
+                  pathname === dashboardPath
+                    ? 'border-orange-500/50 bg-orange-500/15 text-orange-200'
+                    : 'border-white/15 bg-white/5 text-slate-100 hover:border-orange-500/35 hover:bg-white/10'
+                )}
+              >
+                <LayoutDashboard className="h-4 w-4 text-orange-400" aria-hidden="true" />
+                <span>{firstName}</span>
+                <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-orange-200 uppercase">
+                  {user.role}
+                </span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-sm font-semibold text-slate-300 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-200"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Logout
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
+              >
+                Login
+              </Link>
+              <Link
+                to="/register"
+                className="gradient-bg-brand inline-flex items-center gap-1.5 rounded-xl px-4.5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:-translate-y-0.5 hover:shadow-orange-500/35"
+              >
+                Get Started
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Mobile menu toggle */}
@@ -130,19 +173,41 @@ export function Navbar() {
           </nav>
 
           <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
-            <Link
-              to="/login"
-              className="flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
-            >
-              Login
-            </Link>
-            <Link
-              to="/register"
-              className="gradient-bg-brand flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-orange-500/20"
-            >
-              Get Started
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
+            {user ? (
+              <>
+                <Link
+                  to={dashboardPath}
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-orange-500/35 bg-orange-500/15 px-4 py-2.5 text-sm font-semibold text-orange-100"
+                >
+                  <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+                  Dashboard
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-rose-500/15 hover:text-rose-200"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+                >
+                  Login
+                </Link>
+                <Link
+                  to="/register"
+                  className="gradient-bg-brand flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-orange-500/20"
+                >
+                  Get Started
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

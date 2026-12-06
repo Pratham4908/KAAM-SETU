@@ -19,6 +19,11 @@ export type TradeIconKey =
   | 'flame'
   | 'grid'
 
+export type WorkerAvailability =
+  | 'Available This Week'
+  | 'Available Next Monday'
+  | 'Booked Until Friday'
+
 export interface WorkerCategory {
   id: Exclude<TradeCategoryId, 'all'>
   name: string
@@ -48,17 +53,20 @@ export interface WorkerProfile {
   tradeTitle: string
   city: string
   state: string
+  locality?: string
+  photoDataUrl?: string
   experienceYears: number
   rating: number
   reviewCount: number
   dailyRateInr: number
-  availability: 'Available This Week' | 'Available Next Monday' | 'Booked Until Friday'
+  availability: WorkerAvailability
   languages: string[]
   skills: string[]
   bio: string
   recentHighlight: string
   verifiedSkillBadge: string
   portfolioSamples: PortfolioHighlight[]
+  isDemoRegistered?: boolean
 }
 
 export type JourneyRole = 'worker' | 'customer'
@@ -89,3 +97,103 @@ export interface MilestonePreviewMeta {
 }
 
 export type AsyncViewState = 'ready' | 'loading' | 'error'
+
+export type UserRole = 'worker' | 'customer'
+
+export interface DemoWorkerAccount {
+  id: string
+  role: 'worker'
+  fullName: string
+  mobile: string
+  email: string
+  kaamId: string
+  categoryId: Exclude<TradeCategoryId, 'all'>
+  tradeTitle: string
+  skills: string[]
+  experienceYears: number
+  dailyRateInr: number
+  city: string
+  locality: string
+  state: string
+  languages: string[]
+  bio: string
+  availability: WorkerAvailability
+  photoDataUrl?: string
+  portfolioSamples: PortfolioHighlight[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DemoCustomerAccount {
+  id: string
+  role: 'customer'
+  fullName: string
+  mobile: string
+  email: string
+  city: string
+  locality: string
+  savedWorkerIds: string[]
+  createdAt: string
+  updatedAt: string
+}
+
+export type DemoUser = DemoWorkerAccount | DemoCustomerAccount
+
+export interface DemoSession {
+  userId: string
+  role: UserRole
+  issuedAt: string
+  provider: 'demo-localstorage'
+}
+
+export interface WorkerRegistrationInput {
+  fullName: string
+  mobile: string
+  email: string
+  password: string
+  confirmPassword: string
+  categoryId: Exclude<TradeCategoryId, 'all'>
+  tradeTitle: string
+  skills: string[]
+  experienceYears: number
+  city: string
+  locality: string
+  languages: string[]
+  photoDataUrl?: string
+}
+
+export interface CustomerRegistrationInput {
+  fullName: string
+  mobile: string
+  email: string
+  password: string
+  confirmPassword: string
+  city: string
+  locality: string
+}
+
+export interface LoginInput {
+  identifier: string
+  password: string
+}
+
+export interface WorkerProfileUpdateInput {
+  fullName: string
+  categoryId: Exclude<TradeCategoryId, 'all'>
+  tradeTitle: string
+  skills: string[]
+  experienceYears: number
+  dailyRateInr: number
+  city: string
+  locality: string
+  languages: string[]
+  bio: string
+  photoDataUrl?: string
+}
+
+export interface CustomerProfileUpdateInput {
+  fullName: string
+  mobile: string
+  city: string
+  locality: string
+}

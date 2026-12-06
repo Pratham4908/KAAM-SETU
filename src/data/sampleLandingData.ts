@@ -415,14 +415,29 @@ export const JOURNEY_STEPS: Record<JourneyRole, JourneyStep[]> = {
   ],
 }
 
+export const INDIAN_LANGUAGES = [
+  'Hindi',
+  'English',
+  'Marathi',
+  'Gujarati',
+  'Punjabi',
+  'Tamil',
+  'Telugu',
+  'Kannada',
+  'Bengali',
+  'Malayalam',
+  'Odia',
+  'Urdu',
+] as const
+
 export const MILESTONE_PREVIEWS: Record<string, MilestonePreviewMeta> = {
   workers: {
     slug: '/workers',
-    badge: 'Coming in Next Milestone · Worker Discovery',
+    badge: 'Coming in Milestone 3 · Worker Search & Filters',
     title: 'Full Worker Directory & Smart Filters',
     subtitle: 'Search India’s skilled workforce by trade, city, availability, and verified ratings.',
     description:
-      'In Milestone 1, you can explore 6 realistic sample worker profiles directly on the landing page. Dedicated directory pagination, live city/pincode radius filtering, and full worker portfolio pages will connect in upcoming milestones.',
+      'Sample and newly registered worker profiles are already viewable at individual /worker/:id pages. Dedicated directory pagination and multi-filter city/pincode radius search arrive in Milestone 3.',
     plannedFeatures: [
       'Multi-facet filtering by trade, city, daily rate, and availability',
       'Full worker portfolio galleries with before/after project proof',
@@ -433,11 +448,11 @@ export const MILESTONE_PREVIEWS: Record<string, MilestonePreviewMeta> = {
   },
   jobs: {
     slug: '/jobs',
-    badge: 'Coming in Next Milestone · Job Marketplace',
+    badge: 'Coming in Milestone 3 · Job Marketplace',
     title: 'KAAM-SETU Job Marketplace & Posting',
     subtitle: 'Transparent daily-wage and contract opportunities from households, builders, and MSMEs.',
     description:
-      'The live job feed, employer job-posting wizard, and one-tap worker job applications are scheduled for upcoming milestones once core profiles and backend persistence are connected.',
+      'The live job feed, employer job-posting wizard, and one-tap worker job applications are scheduled for Milestone 3 once profiles and dashboards are verified.',
     plannedFeatures: [
       'Filterable job feed by trade, city, shift duration, and INR budget',
       'Customer & contractor job posting with skill checklists',
@@ -445,35 +460,5 @@ export const MILESTONE_PREVIEWS: Record<string, MilestonePreviewMeta> = {
     ],
     primaryCtaLabel: 'See How Hiring Works',
     primaryCtaTo: '/#how-it-works',
-  },
-  register: {
-    slug: '/register',
-    badge: 'Coming in Next Milestone · Onboarding',
-    title: 'Worker & Customer Registration',
-    subtitle: 'Role-tailored onboarding with multilingual support and AI-assisted profile creation.',
-    description:
-      'Milestone 1 establishes the brand foundation and landing experience. Interactive Worker/Customer registration forms, OTP/Supabase authentication, and AI-guided profile generation will be built in the next milestone.',
-    plannedFeatures: [
-      'Dedicated Worker onboarding to generate a digital KAAM-ID',
-      'Customer & Contractor registration to post jobs and hire',
-      'Regional language onboarding & voice-friendly AI bio builder',
-    ],
-    primaryCtaLabel: 'Back to Landing Page',
-    primaryCtaTo: '/',
-  },
-  login: {
-    slug: '/login',
-    badge: 'Coming in Next Milestone · Authentication',
-    title: 'Sign In to KAAM-SETU',
-    subtitle: 'Unified access for skilled workers, homeowners, and site contractors.',
-    description:
-      'Authentication and Supabase session management are intentionally deferred from Milestone 1 as specified in the project roadmap. Once integrated, workers and customers will sign in here to access their dashboards.',
-    plannedFeatures: [
-      'Supabase-backed phone & email authentication',
-      'Worker Dashboard for managing KAAM-ID, portfolio & applications',
-      'Customer Dashboard for managing posted jobs & shortlisted talent',
-    ],
-    primaryCtaLabel: 'Return to Home',
-    primaryCtaTo: '/',
   },
 }
