@@ -1,7 +1,6 @@
-import { AlertCircle, ArrowRight, Eye, EyeOff, Info, LogIn } from 'lucide-react'
+import { AlertCircle, ArrowRight, Eye, EyeOff, Info, LogIn, ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { DemoModeBanner } from '../components/common/DemoModeBanner'
 import { FormField, INPUT_BASE_CLASS, INPUT_ERROR_CLASS } from '../components/common/FormField'
 import { useAuth } from '../context/AuthContext'
 import { cn } from '../utils/cn'
@@ -18,10 +17,10 @@ export function LoginPage() {
   const location = useLocation()
   const locationState = (location.state as LoginLocationState | null) ?? null
 
-  const [identifier, setIdentifier] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [errors, setErrors] = useState<FieldErrors<'identifier' | 'password'>>({})
+  const [errors, setErrors] = useState<FieldErrors<'email' | 'password'>>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -34,7 +33,7 @@ export function LoginPage() {
     event.preventDefault()
     setSubmitError(null)
 
-    const validationErrors = validateLogin({ identifier, password })
+    const validationErrors = validateLogin({ email, password })
     setErrors(validationErrors)
     if (Object.values(validationErrors).some(Boolean)) {
       return
@@ -42,7 +41,7 @@ export function LoginPage() {
 
     setIsSubmitting(true)
     try {
-      const signedInUser = await login({ identifier, password })
+      const signedInUser = await login({ email, password })
       const roleDashboard =
         signedInUser.role === 'worker' ? '/worker-dashboard' : '/customer-dashboard'
       navigate(roleDashboard, { replace: true })
@@ -69,14 +68,20 @@ export function LoginPage() {
             Sign In to <span className="gradient-text-brand">KAAM-SETU</span>
           </h1>
           <p className="mt-2 text-sm text-slate-300">
-            Access your Worker KAAM-ID or Customer dashboard using your registered demo account.
+            Access your Worker KAAM-ID or Customer dashboard with your registered credentials.
           </p>
         </div>
 
-        <DemoModeBanner
-          className="mt-6"
-          description="Demo session persists across page refreshes using localStorage. Create a Worker or Customer account first if you haven't registered in this browser yet."
-        />
+        <div className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/8 px-4 py-3 text-xs leading-relaxed text-emerald-100 sm:text-sm">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+          <div>
+            <span className="font-semibold text-emerald-200">Supabase Auth Session: </span>
+            <span className="text-emerald-100/90">
+              Sign in with your registered email and password. Sessions remain active securely
+              across refreshes.
+            </span>
+          </div>
+        </div>
 
         {locationState?.authNotice && (
           <div
@@ -101,24 +106,24 @@ export function LoginPage() {
 
           <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-5">
             <FormField
-              id="login-identifier"
-              label="Registered Email or Mobile Number"
+              id="login-email"
+              label="Registered Email Address"
               required
-              error={errors.identifier}
+              error={errors.email}
             >
               <input
-                id="login-identifier"
-                type="text"
-                autoComplete="username"
-                value={identifier}
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                value={email}
                 onChange={(e) => {
-                  setIdentifier(e.target.value)
-                  setErrors((prev) => ({ ...prev, identifier: undefined }))
+                  setEmail(e.target.value)
+                  setErrors((prev) => ({ ...prev, email: undefined }))
                   if (submitError) setSubmitError(null)
                 }}
-                placeholder="e.g. ramesh@example.com or 9876543210"
-                aria-invalid={Boolean(errors.identifier)}
-                className={cn(INPUT_BASE_CLASS, errors.identifier && INPUT_ERROR_CLASS)}
+                placeholder="e.g. ramesh@example.com"
+                aria-invalid={Boolean(errors.email)}
+                className={cn(INPUT_BASE_CLASS, errors.email && INPUT_ERROR_CLASS)}
               />
             </FormField>
 
@@ -134,7 +139,7 @@ export function LoginPage() {
                     setErrors((prev) => ({ ...prev, password: undefined }))
                     if (submitError) setSubmitError(null)
                   }}
-                  placeholder="Enter your demo password"
+                  placeholder="Enter your password"
                   aria-invalid={Boolean(errors.password)}
                   className={cn(
                     INPUT_BASE_CLASS,
@@ -158,7 +163,7 @@ export function LoginPage() {
               disabled={isSubmitting}
               className="gradient-bg-brand inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold text-white shadow-xl shadow-orange-500/25 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 sm:text-base"
             >
-              {isSubmitting ? 'Verifying Demo Credentials...' : 'Sign In'}
+              {isSubmitting ? 'Signing In...' : 'Sign In'}
               <ArrowRight className="h-4.5 w-4.5" aria-hidden="true" />
             </button>
           </form>

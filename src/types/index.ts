@@ -37,10 +37,24 @@ export interface WorkerCategory {
 }
 
 export interface PortfolioHighlight {
+  id?: string
   title: string
   location: string
   duration: string
   summary: string
+  createdAt?: string
+}
+
+export interface WorkerReview {
+  id: string
+  workerId: string
+  customerId: string
+  customerName: string
+  jobId: string | null
+  rating: number
+  comment: string
+  createdAt: string
+  updatedAt: string
 }
 
 export interface WorkerProfile {
@@ -66,7 +80,9 @@ export interface WorkerProfile {
   recentHighlight: string
   verifiedSkillBadge: string
   portfolioSamples: PortfolioHighlight[]
+  reviews?: WorkerReview[]
   isDemoRegistered?: boolean
+  isLiveSupabase?: boolean
 }
 
 export type JourneyRole = 'worker' | 'customer'
@@ -139,12 +155,14 @@ export interface DemoCustomerAccount {
 
 export type DemoUser = DemoWorkerAccount | DemoCustomerAccount
 
-export interface DemoSession {
+export interface AppSession {
   userId: string
   role: UserRole
   issuedAt: string
-  provider: 'demo-localstorage'
+  provider: 'supabase' | 'demo-localstorage'
 }
+
+export type DemoSession = AppSession
 
 export interface WorkerRegistrationInput {
   fullName: string
@@ -160,6 +178,7 @@ export interface WorkerRegistrationInput {
   locality: string
   languages: string[]
   photoDataUrl?: string
+  photoFile?: File | null
 }
 
 export interface CustomerRegistrationInput {
@@ -173,7 +192,7 @@ export interface CustomerRegistrationInput {
 }
 
 export interface LoginInput {
-  identifier: string
+  email: string
   password: string
 }
 
@@ -189,6 +208,8 @@ export interface WorkerProfileUpdateInput {
   languages: string[]
   bio: string
   photoDataUrl?: string
+  photoFile?: File | null
+  removePhoto?: boolean
 }
 
 export interface CustomerProfileUpdateInput {
@@ -196,4 +217,85 @@ export interface CustomerProfileUpdateInput {
   mobile: string
   city: string
   locality: string
+}
+
+export type JobStatus = 'open' | 'in_progress' | 'completed' | 'closed'
+export type JobBudgetType = 'daily' | 'fixed'
+
+export interface JobRecord {
+  id: string
+  customerId: string
+  customerName: string
+  title: string
+  categoryId: Exclude<TradeCategoryId, 'all'>
+  description: string
+  city: string
+  locality: string
+  budgetInr: number
+  budgetType: JobBudgetType
+  durationLabel: string
+  preferredStartDate: string | null
+  requiredSkills: string[]
+  status: JobStatus
+  createdAt: string
+  updatedAt: string
+  applicationCount?: number
+}
+
+export interface CreateJobInput {
+  title: string
+  categoryId: Exclude<TradeCategoryId, 'all'>
+  description: string
+  city: string
+  locality: string
+  budgetInr: number
+  budgetType: JobBudgetType
+  durationLabel: string
+  preferredStartDate: string
+  requiredSkills: string[]
+}
+
+export type JobApplicationStatus =
+  | 'pending'
+  | 'shortlisted'
+  | 'accepted'
+  | 'rejected'
+  | 'withdrawn'
+
+export interface UnlockedContact {
+  email: string
+  mobile: string
+}
+
+export interface JobApplicationRecord {
+  id: string
+  jobId: string
+  workerId: string
+  coverNote: string
+  proposedRateInr: number
+  status: JobApplicationStatus
+  customerNote: string
+  createdAt: string
+  updatedAt: string
+  job?: JobRecord
+  worker?: WorkerProfile
+  unlockedContact?: UnlockedContact | null
+}
+
+export interface CreateApplicationInput {
+  jobId: string
+  coverNote: string
+  proposedRateInr: number
+}
+
+export interface CreateReviewInput {
+  workerId: string
+  jobId?: string | null
+  rating: number
+  comment: string
+}
+
+export interface AuthRegistrationResult {
+  user: DemoUser | null
+  needsEmailConfirmation: boolean
 }

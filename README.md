@@ -2,64 +2,43 @@
 
 > **Har Hunar Ki Pehchaan. Har Worker Ko Kaam.**
 
-KAAM-SETU is a digital ecosystem connecting India's skilled workforce with households, contractors, and businesses—giving karigars verifiable digital identities (`KAAM-ID`), work portfolios, and transparent job discovery.
+KAAM-SETU is a digital ecosystem connecting India's skilled workforce with households, contractors, and businesses—providing verified digital identities (`KAAM-ID`), portfolios, job discovery, and customer reviews backed by Supabase.
 
 ---
 
-## Milestone 1 (Current Scope)
+## Implemented Features (Milestones 1–3)
 
-This initial milestone establishes the frontend foundation and public landing experience:
-
-- **Responsive Dark-Navy & Warm Saffron/Coral-Pink UI** built with React, Vite, TypeScript, and Tailwind CSS v4
-- **Sticky Navigation & Footer** with smooth section navigation and mobile drawer
-- **Interactive Hero Showcase** featuring a switchable sample `KAAM-ID` card preview
-- **8 Skilled Trade Categories** (*Bijli Mistri*, *Rajmistri*, *Plumber*, *Badhai*, *Painter & POP*, *AC & Solar*, *Welding*, *Tile & Marble*)
-- **Dual-Journey "How It Works"** workflow switcher for Skilled Workers and Customers/Contractors
-- **Featured Workers Showcase** with realistic Indian sample profiles, search & trade filters, loading/empty/error UI states, and an accessible **Digital ID & Sample Portfolio Modal**
-- **Basic Routing** (`/`, `/workers`, `/jobs`, `/register`, `/login`, and `404` fallback) with transparent Milestone preview views
-
-*(Dashboards, authentication, live search, and Supabase database integration are planned for upcoming milestones.)*
+- **Landing Experience (`/`)**: Hero with interactive sample `KAAM-ID` card, 8 Indian skilled trade categories, dual-journey workflows, featured worker showcase, and QR Digital ID modal.
+- **Supabase Authentication (`/register`, `/login`)**: Real email/password registration & login for Workers and Customers, session persistence, protected role-based dashboards (`/worker-dashboard`, `/customer-dashboard`), and avatar uploads to Supabase Storage (`avatars`).
+- **Worker Profiles & Directory (`/workers`, `/worker/:id`)**: Live worker search/filtering by trade, availability, city, and skills; public worker profile with `KAAM-ID`, QR identity badge, portfolio samples, and customer ratings/reviews.
+- **Jobs & Applications Workflow (`/jobs`, Dashboards)**:
+  - Customers post jobs (`open`, `in_progress`, `completed`, `closed`), shortlist workers, and manage incoming applications (`pending`, `shortlisted`, `accepted`, `rejected`).
+  - Workers discover open jobs, submit proposals, manage portfolios & availability, and track application statuses.
+  - Private contact details (`email`, `mobile` in `user_contacts`) remain hidden by PostgreSQL Row Level Security until an application is `accepted`.
 
 ---
 
 ## Tech Stack
 
-- **Framework:** React 19 + TypeScript
-- **Build Tool:** Vite 8
-- **Styling:** Tailwind CSS v4 (`@tailwindcss/vite`)
-- **Routing:** React Router (`react-router-dom`)
-- **Icons:** Lucide React (`lucide-react`)
+- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4, React Router, Lucide React
+- **Backend:** Supabase Auth, PostgreSQL (with strict RLS policies & triggers), Supabase Storage (`@supabase/supabase-js`)
 
 ---
 
-## Project Structure
+## Local Setup
 
-```text
-src/
-├── components/
-│   ├── common/      # BrandLogo, SectionHeader, TradeIcon, QrIdentityBadge, StateFeedback
-│   ├── landing/     # HeroSection, CategoriesSection, HowItWorksSection, FeaturedWorkersSection, WorkerPreviewModal, CtaSection
-│   └── layout/      # Navbar, Footer, MainLayout, ScrollManager
-├── data/            # Sample worker profiles, categories, journeys, and milestone preview metadata
-├── pages/           # HomePage, MilestonePreviewPage, NotFoundPage
-├── types/           # TypeScript domain interfaces
-└── utils/           # Class-name helper and deterministic sample QR matrix generator
-```
-
----
-
-## Running Locally
-
-```bash
-# Install dependencies
-npm install
-
-# Start Vite development server
-npm run dev
-
-# Type-check and create production build
-npm run build
-
-# Run ESLint
-npm run lint
-```
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Create `.env.local` (ignored by Git) with your Supabase project credentials:
+   ```env
+   VITE_SUPABASE_URL=your_supabase_project_url
+   VITE_SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
+   ```
+3. Run development, build, and lint commands:
+   ```bash
+   npm run dev
+   npm run build
+   npm run lint
+   ```

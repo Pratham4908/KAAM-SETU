@@ -8,25 +8,30 @@ import {
   ExternalLink,
   FolderPlus,
   Globe,
+  IndianRupee,
   LogOut,
+  Mail,
   MapPin,
+  Phone,
   Plus,
   Save,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react'
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { DemoModeBanner } from '../components/common/DemoModeBanner'
 import { FormField, INPUT_BASE_CLASS, INPUT_ERROR_CLASS } from '../components/common/FormField'
 import { QrIdentityBadge } from '../components/common/QrIdentityBadge'
 import { StateFeedback } from '../components/common/StateFeedback'
 import { WorkerAvatar } from '../components/common/WorkerAvatar'
 import { useAuth } from '../context/AuthContext'
 import { INDIAN_LANGUAGES, WORKER_CATEGORIES } from '../data/sampleLandingData'
+import { useAsyncData } from '../hooks/useAsyncData'
+import { supabaseService } from '../services/supabaseService'
 import type {
   DemoWorkerAccount,
+  JobApplicationRecord,
+  JobApplicationStatus,
   PortfolioHighlight,
   TradeCategoryId,
   WorkerAvailability,
@@ -45,6 +50,14 @@ const AVAILABILITY_OPTIONS: WorkerAvailability[] = [
   'Available Next Monday',
   'Booked Until Friday',
 ]
+
+const APPLICATION_STATUS_STYLES: Record<JobApplicationStatus, string> = {
+  pending: 'border-slate-500/35 bg-slate-500/15 text-slate-200',
+  shortlisted: 'border-amber-500/40 bg-amber-500/15 text-amber-200',
+  accepted: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200',
+  rejected: 'border-rose-500/40 bg-rose-500/15 text-rose-200',
+  withdrawn: 'border-slate-600/40 bg-slate-700/20 text-slate-400',
+}
 
 function calculateWorkerCompletion(worker: DemoWorkerAccount) {
   const checks = [
@@ -95,6 +108,8 @@ export function WorkerDashboardPage() {
   const [skillDraft, setSkillDraft] = useState('')
   const [languages, setLanguages] = useState<string[]>(worker.languages)
   const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(worker.photoDataUrl)
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [removePhoto, setRemovePhoto] = useState(false)
   const [profileErrors, setProfileErrors] = useState<
     FieldErrors<keyof WorkerProfileUpdateInput>
   >({})
@@ -108,6 +123,18 @@ export function WorkerDashboardPage() {
   const [portfolioErrors, setPortfolioErrors] = useState<
     FieldErrors<keyof PortfolioHighlight>
   >({})
+
+  // Job applications state
+  const {
+    data: applications,
+    status: appsState,
+    error: appsError,
+    refetch: loadApplications,
+  } = useAsyncData<JobApplicationRecord[]>(
+    () => supabaseService.fetchWorkerApplications(worker.id),
+    [],
+    [worker.id]
+  )
 
   const completion = useMemo(() => calculateWorkerCompletion(worker), [worker])
   const initials = useMemo(() => {
@@ -129,6 +156,8 @@ export function WorkerDashboardPage() {
     setSkills(worker.skills)
     setLanguages(worker.languages)
     setPhotoDataUrl(worker.photoDataUrl)
+    setPhotoFile(null)
+    setRemovePhoto(false)
     setProfileErrors({})
     setActionError(null)
     setIsEditingProfile(true)
@@ -168,7 +197,9 @@ export function WorkerDashboardPage() {
     setActionError(null)
     try {
       const processed = await processProfilePhotoFile(file)
-      setPhotoDataUrl(processed)
+      setPhotoDataUrl(processed.dataUrl)
+      setPhotoFile(processed.file)
+      setRemovePhoto(false)
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to upload photo.')
     } finally {
@@ -197,6 +228,8 @@ export function WorkerDashboardPage() {
       languages,
       bio,
       photoDataUrl,
+      photoFile,
+      removePhoto,
     }
 
     const validationErrors = validateWorkerProfileUpdate(payload)
@@ -209,8 +242,10 @@ export function WorkerDashboardPage() {
     try {
       await updateWorkerProfile(payload)
       setSkillDraft('')
+      setPhotoFile(null)
+      setRemovePhoto(false)
       setIsEditingProfile(false)
-      setStatusBanner('Your worker profile has been saved locally.')
+      setStatusBanner('Your worker profile has been saved to Supabase.')
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to save profile.')
     } finally {
@@ -249,6 +284,18 @@ export function WorkerDashboardPage() {
     }
   }
 
+  const handleWithdraw = async (applicationId: string) => {
+    setActionError(null)
+    setStatusBanner(null)
+    try {
+      await supabaseService.withdrawApplication(worker.id, applicationId)
+      setStatusBanner('Application withdrawn.')
+      await loadApplications()
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to withdraw application.')
+    }
+  }
+
   const handleLogout = async () => {
     await logout()
     navigate('/login', { replace: true })
@@ -257,12 +304,8 @@ export function WorkerDashboardPage() {
   return (
     <section className="bg-setu-grid min-h-[85vh] py-10 sm:py-14">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <DemoModeBanner
-          description="This Worker Dashboard saves edits, availability, and portfolio samples to browser localStorage. Live cloud sync will arrive with Supabase in a later milestone."
-        />
-
         {/* Header Bar */}
-        <div className="mt-6 flex flex-col justify-between gap-4 rounded-3xl border border-white/15 bg-[#0B1429]/95 p-6 shadow-xl sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-4 rounded-3xl border border-white/15 bg-[#0B1429]/95 p-6 shadow-xl sm:flex-row sm:items-center">
           <div className="flex items-center gap-4">
             <WorkerAvatar
               name={worker.fullName}
@@ -290,6 +333,13 @@ export function WorkerDashboardPage() {
 
           <div className="flex flex-wrap gap-2.5">
             <Link
+              to="/jobs"
+              className="gradient-bg-brand inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-orange-500/20 sm:text-sm"
+            >
+              <Briefcase className="h-4 w-4" aria-hidden="true" />
+              Find Jobs
+            </Link>
+            <Link
               to={`/worker/${worker.id}`}
               className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/35 bg-orange-500/15 px-4 py-2.5 text-xs font-semibold text-orange-100 transition hover:bg-orange-500/25 sm:text-sm"
             >
@@ -307,7 +357,6 @@ export function WorkerDashboardPage() {
           </div>
         </div>
 
-        {/* Feedback Banners */}
         {statusBanner && (
           <div
             role="status"
@@ -327,22 +376,19 @@ export function WorkerDashboardPage() {
           </div>
         )}
 
-        {/* Top Dashboard Cards */}
+        {/* Top Grid */}
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
-          {/* Profile Completion + Availability */}
           <div className="space-y-6 lg:col-span-8">
             {/* Profile Completion Card */}
             <div className="rounded-3xl border border-white/12 bg-[#0B1429]/95 p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-display text-lg font-bold text-white">
-                    Profile Completion
-                  </h2>
+                  <h2 className="font-display text-lg font-bold text-white">Profile Completion</h2>
                   <p className="mt-0.5 text-xs text-slate-400">
                     Complete profiles build higher trust with homeowners &amp; contractors.
                   </p>
                 </div>
-                <span className="font-display text-2xl font-extrabold gradient-text-brand">
+                <span className="font-display gradient-text-brand text-2xl font-extrabold">
                   {completion.percentage}%
                 </span>
               </div>
@@ -361,7 +407,7 @@ export function WorkerDashboardPage() {
                 </p>
               ) : (
                 <p className="mt-3 text-xs font-semibold text-emerald-300">
-                  Your demo worker profile is 100% complete!
+                  Your KAAM-SETU worker profile is 100% complete!
                 </p>
               )}
             </div>
@@ -370,15 +416,17 @@ export function WorkerDashboardPage() {
             <div className="rounded-3xl border border-white/12 bg-[#0B1429]/95 p-6">
               <div className="flex items-center gap-2">
                 <Clock className="h-4.5 w-4.5 text-orange-400" aria-hidden="true" />
-                <h2 className="font-display text-lg font-bold text-white">
-                  Availability Status
-                </h2>
+                <h2 className="font-display text-lg font-bold text-white">Availability Status</h2>
               </div>
               <p className="mt-1 text-xs text-slate-400">
                 Toggle your current work availability shown on your public worker profile.
               </p>
 
-              <div className="mt-4 grid gap-2.5 sm:grid-cols-3" role="radiogroup" aria-label="Availability status">
+              <div
+                className="mt-4 grid gap-2.5 sm:grid-cols-3"
+                role="radiogroup"
+                aria-label="Availability status"
+              >
                 {AVAILABILITY_OPTIONS.map((option) => {
                   const active = worker.availability === option
                   return (
@@ -421,7 +469,11 @@ export function WorkerDashboardPage() {
               </div>
 
               {isEditingProfile ? (
-                <form onSubmit={(e) => void handleProfileSave(e)} noValidate className="mt-5 space-y-4">
+                <form
+                  onSubmit={(e) => void handleProfileSave(e)}
+                  noValidate
+                  className="mt-5 space-y-4"
+                >
                   <div className="grid gap-4 sm:grid-cols-2">
                     <FormField
                       id="edit-worker-name"
@@ -534,7 +586,12 @@ export function WorkerDashboardPage() {
                   </div>
 
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField id="edit-worker-city" label="City" required error={profileErrors.city}>
+                    <FormField
+                      id="edit-worker-city"
+                      label="City"
+                      required
+                      error={profileErrors.city}
+                    >
                       <input
                         id="edit-worker-city"
                         type="text"
@@ -665,6 +722,13 @@ export function WorkerDashboardPage() {
 
                   <FormField id="edit-worker-photo" label="Profile Photograph (Optional)">
                     <div className="flex flex-wrap items-center gap-3">
+                      {photoDataUrl && (
+                        <img
+                          src={photoDataUrl}
+                          alt="Current profile preview"
+                          className="h-12 w-12 rounded-xl border border-white/15 object-cover"
+                        />
+                      )}
                       <label
                         htmlFor="edit-worker-photo"
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
@@ -682,7 +746,11 @@ export function WorkerDashboardPage() {
                       {photoDataUrl && (
                         <button
                           type="button"
-                          onClick={() => setPhotoDataUrl(undefined)}
+                          onClick={() => {
+                            setPhotoDataUrl(undefined)
+                            setPhotoFile(null)
+                            setRemovePhoto(true)
+                          }}
                           className="cursor-pointer text-xs font-semibold text-rose-300 hover:text-rose-200"
                         >
                           Remove Photo
@@ -769,9 +837,8 @@ export function WorkerDashboardPage() {
             </div>
           </div>
 
-          {/* Right Column: Digital KAAM-ID + Portfolio + Jobs Placeholder */}
+          {/* Right Column: Digital KAAM-ID + Discover Jobs */}
           <div className="space-y-6 lg:col-span-4">
-            {/* Digital Identity Badge Card */}
             <div className="rounded-3xl border border-white/12 bg-[#0B1429]/95 p-6">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-lg font-bold text-white">Your Digital KAAM-ID</h2>
@@ -795,29 +862,149 @@ export function WorkerDashboardPage() {
               </div>
             </div>
 
-            {/* Jobs Section Placeholder (Milestone 3) */}
             <div className="rounded-3xl border border-white/12 bg-[#0B1429]/95 p-6">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display inline-flex items-center gap-2 text-lg font-bold text-white">
-                  <Briefcase className="h-4.5 w-4.5 text-orange-400" aria-hidden="true" />
-                  Nearby Jobs
-                </h2>
-                <span className="rounded-full border border-pink-500/30 bg-pink-500/12 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-pink-200 uppercase">
-                  Milestone 3
-                </span>
-              </div>
-              <p className="mt-3 text-xs leading-relaxed text-slate-300">
-                Matched residential &amp; contractor jobs in <strong>{worker.city}</strong> and
-                one-tap applications will appear here in Milestone 3 (Job Marketplace).
+              <h2 className="font-display inline-flex items-center gap-2 text-lg font-bold text-white">
+                <Briefcase className="h-4.5 w-4.5 text-orange-400" aria-hidden="true" />
+                Explore Open Jobs
+              </h2>
+              <p className="mt-2 text-xs leading-relaxed text-slate-300">
+                Browse live residential and contractor jobs posted on KAAM-SETU and apply with your
+                rate.
               </p>
               <Link
                 to="/jobs"
-                className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-orange-300 hover:text-orange-200"
+                className="gradient-bg-brand mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-orange-500/20"
               >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                View Job Marketplace Roadmap
+                Open Job Marketplace
               </Link>
             </div>
+          </div>
+        </div>
+
+        {/* My Job Applications Section */}
+        <div className="mt-6 rounded-3xl border border-white/12 bg-[#0B1429]/95 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-xl font-bold text-white">
+                My Job Applications ({applications.length})
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-400">
+                Track customer responses. Customer contact details unlock automatically once an
+                application is accepted.
+              </p>
+            </div>
+            <Link
+              to="/jobs"
+              className="rounded-xl border border-orange-500/35 bg-orange-500/15 px-4 py-2 text-xs font-semibold text-orange-200 hover:bg-orange-500/25"
+            >
+              Discover More Jobs
+            </Link>
+          </div>
+
+          <div className="mt-5">
+            {appsState === 'loading' ? (
+              <StateFeedback
+                variant="loading"
+                title="Loading your job applications"
+                description="Fetching application statuses..."
+                skeletonCount={2}
+              />
+            ) : appsState === 'error' ? (
+              <StateFeedback
+                variant="error"
+                title="Unable to load applications"
+                description={appsError ?? 'Something went wrong.'}
+                actionLabel="Retry"
+                onAction={() => void loadApplications()}
+              />
+            ) : applications.length === 0 ? (
+              <StateFeedback
+                variant="empty"
+                title="No job applications submitted yet"
+                description="Visit the Job Marketplace to discover open requirements and submit your first application."
+                actionLabel="Browse Open Jobs"
+                onAction={() => navigate('/jobs')}
+              />
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2">
+                {applications.map((app) => (
+                  <div
+                    key={app.id}
+                    className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#060B18] p-5"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <h3 className="font-display text-base font-bold text-white">
+                            {app.job?.title ?? 'Job Requirement'}
+                          </h3>
+                          {app.job && (
+                            <p className="mt-0.5 text-xs text-slate-400">
+                              {app.job.customerName} · {app.job.locality}, {app.job.city}
+                            </p>
+                          )}
+                        </div>
+                        <span
+                          className={cn(
+                            'rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase',
+                            APPLICATION_STATUS_STYLES[app.status]
+                          )}
+                        >
+                          {app.status}
+                        </span>
+                      </div>
+
+                      <p className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-orange-300">
+                        <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
+                        Proposed Rate: ₹{app.proposedRateInr.toLocaleString('en-IN')}
+                      </p>
+
+                      <p className="mt-2 text-xs leading-relaxed text-slate-300">
+                        <span className="font-semibold text-slate-200">Your note: </span>
+                        {app.coverNote}
+                      </p>
+
+                      {app.customerNote && (
+                        <div className="mt-3 rounded-xl border border-white/10 bg-[#0B1429] p-3 text-xs text-slate-200">
+                          <span className="font-semibold text-orange-300">Customer Note: </span>
+                          {app.customerNote}
+                        </div>
+                      )}
+
+                      {app.status === 'accepted' && app.unlockedContact && (
+                        <div className="mt-3 rounded-xl border border-emerald-500/35 bg-emerald-500/12 p-3 text-xs text-emerald-100">
+                          <p className="font-bold text-emerald-300">
+                            Accepted — Customer Contact Unlocked
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+                            <span className="inline-flex items-center gap-1">
+                              <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                              +91 {app.unlockedContact.mobile}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                              {app.unlockedContact.email}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {(app.status === 'pending' || app.status === 'shortlisted') && (
+                      <div className="mt-4 flex justify-end border-t border-white/10 pt-3">
+                        <button
+                          type="button"
+                          onClick={() => void handleWithdraw(app.id)}
+                          className="cursor-pointer text-xs font-semibold text-slate-400 hover:text-rose-300"
+                        >
+                          Withdraw Application
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -957,7 +1144,7 @@ export function WorkerDashboardPage() {
               <div className="grid gap-4 md:grid-cols-2">
                 {worker.portfolioSamples.map((sample, index) => (
                   <div
-                    key={`${sample.title}-${index}`}
+                    key={sample.id ?? `${sample.title}-${index}`}
                     className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#060B18] p-5"
                   >
                     <div>
@@ -978,7 +1165,9 @@ export function WorkerDashboardPage() {
                     <div className="mt-4 flex justify-end border-t border-white/10 pt-3">
                       <button
                         type="button"
-                        onClick={() => void removeWorkerPortfolioItem(index)}
+                        onClick={() =>
+                          void removeWorkerPortfolioItem(sample.id ?? index)
+                        }
                         className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-slate-400 transition hover:text-rose-300"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

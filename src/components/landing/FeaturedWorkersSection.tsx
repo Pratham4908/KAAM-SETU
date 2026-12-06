@@ -327,16 +327,16 @@ export function FeaturedWorkersSection({
           )}
         </div>
 
-        {/* Bottom link to upcoming directory route */}
+        {/* Bottom link to live directory */}
         <div className="mt-10 flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#0B1429]/70 px-6 py-5 sm:flex-row">
           <p className="text-sm text-slate-300">
-            Want to see what’s planned for city-level worker filtering, reviews, and live hiring?
+            Ready to search registered workers by trade, city, availability, and verified reviews?
           </p>
           <Link
             to="/workers"
             className="shrink-0 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition hover:border-orange-500/40 hover:bg-white/10"
           >
-            View Directory Roadmap
+            Open Live Worker Directory
           </Link>
         </div>
       </div>

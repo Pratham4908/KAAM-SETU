@@ -51,7 +51,7 @@ export function CtaSection() {
                   to="/register?role=worker"
                   className="gradient-bg-brand inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white shadow-lg shadow-orange-500/25 transition hover:-translate-y-0.5 sm:w-auto"
                 >
-                  Worker Onboarding Preview
+                  Register as Worker
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
@@ -77,14 +77,14 @@ export function CtaSection() {
                   to="/register?role=customer"
                   className="inline-flex items-center justify-center gap-2 rounded-xl border border-pink-500/40 bg-pink-500/15 px-5 py-3 text-sm font-bold text-pink-100 transition hover:bg-pink-500/25"
                 >
-                  Customer Onboarding Preview
+                  Register as Customer
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
                   to="/jobs"
                   className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10"
                 >
-                  Job Marketplace Info
+                  Browse Job Marketplace
                 </Link>
               </div>
             </div>

@@ -7,12 +7,14 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { demoAuthService } from '../services/demoAuthService'
+import { supabase } from '../lib/supabase'
+import { supabaseService } from '../services/supabaseService'
 import type {
+  AppSession,
+  AuthRegistrationResult,
   CustomerProfileUpdateInput,
   CustomerRegistrationInput,
   DemoCustomerAccount,
-  DemoSession,
   DemoUser,
   DemoWorkerAccount,
   LoginInput,
@@ -25,38 +27,49 @@ import type {
 
 interface AuthContextValue {
   user: DemoUser | null
-  session: DemoSession | null
+  session: AppSession | null
   isInitializing: boolean
-  registerWorker: (input: WorkerRegistrationInput) => Promise<DemoWorkerAccount>
-  registerCustomer: (input: CustomerRegistrationInput) => Promise<DemoCustomerAccount>
+  registerWorker: (input: WorkerRegistrationInput) => Promise<AuthRegistrationResult>
+  registerCustomer: (input: CustomerRegistrationInput) => Promise<AuthRegistrationResult>
   login: (input: LoginInput) => Promise<DemoUser>
   logout: () => Promise<void>
+  refreshUser: () => Promise<void>
   updateWorkerProfile: (input: WorkerProfileUpdateInput) => Promise<DemoWorkerAccount>
   updateWorkerAvailability: (availability: WorkerAvailability) => Promise<DemoWorkerAccount>
   addWorkerPortfolioItem: (item: PortfolioHighlight) => Promise<DemoWorkerAccount>
-  removeWorkerPortfolioItem: (index: number) => Promise<DemoWorkerAccount>
+  removeWorkerPortfolioItem: (itemIdOrIndex: string | number) => Promise<DemoWorkerAccount>
   updateCustomerProfile: (input: CustomerProfileUpdateInput) => Promise<DemoCustomerAccount>
   toggleSavedWorker: (workerId: string) => Promise<DemoCustomerAccount>
-  getAllPublicWorkers: () => WorkerProfile[]
-  getPublicWorkerById: (workerId: string) => WorkerProfile | null
+  fetchPublicWorkers: () => Promise<WorkerProfile[]>
+  fetchPublicWorkerById: (workerId: string) => Promise<WorkerProfile | null>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<DemoUser | null>(null)
-  const [session, setSession] = useState<DemoSession | null>(null)
+  const [session, setSession] = useState<AppSession | null>(null)
   const [isInitializing, setIsInitializing] = useState(true)
+
+  const syncFromSupabase = useCallback(async () => {
+    const result = await supabaseService.getSessionAndUser()
+    setSession(result.session)
+    setUser(result.user)
+  }, [])
 
   useEffect(() => {
     let active = true
 
-    const hydrateSession = async () => {
+    const hydrate = async () => {
       try {
-        const result = await demoAuthService.getSessionAndUser()
+        const result = await supabaseService.getSessionAndUser()
         if (!active) return
         setSession(result.session)
         setUser(result.user)
+      } catch {
+        if (!active) return
+        setSession(null)
+        setUser(null)
       } finally {
         if (active) {
           setIsInitializing(false)
@@ -64,38 +77,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    void hydrateSession()
+    void hydrate()
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        setSession(null)
+        setUser(null)
+        return
+      }
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+        // Defer DB fetch off the synchronous auth callback to avoid lock contention.
+        setTimeout(() => {
+          if (active) {
+            void syncFromSupabase()
+          }
+        }, 0)
+      }
+    })
 
     return () => {
       active = false
+      subscription.unsubscribe()
     }
-  }, [])
+  }, [syncFromSupabase])
 
   const registerWorker = useCallback(async (input: WorkerRegistrationInput) => {
-    const created = await demoAuthService.registerWorker(input)
-    const { session: nextSession } = await demoAuthService.getSessionAndUser()
-    setUser(created)
-    setSession(nextSession)
-    return created
-  }, [])
+    const result = await supabaseService.registerWorker(input)
+    if (result.user) {
+      await syncFromSupabase()
+    }
+    return result
+  }, [syncFromSupabase])
 
   const registerCustomer = useCallback(async (input: CustomerRegistrationInput) => {
-    const created = await demoAuthService.registerCustomer(input)
-    const { session: nextSession } = await demoAuthService.getSessionAndUser()
-    setUser(created)
-    setSession(nextSession)
-    return created
-  }, [])
+    const result = await supabaseService.registerCustomer(input)
+    if (result.user) {
+      await syncFromSupabase()
+    }
+    return result
+  }, [syncFromSupabase])
 
   const login = useCallback(async (input: LoginInput) => {
-    const result = await demoAuthService.login(input)
+    const result = await supabaseService.login(input)
     setSession(result.session)
     setUser(result.user)
     return result.user
   }, [])
 
   const logout = useCallback(async () => {
-    await demoAuthService.logout()
+    await supabaseService.logout()
     setSession(null)
     setUser(null)
   }, [])
@@ -105,7 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!user || user.role !== 'worker') {
         throw new Error('Only signed-in workers can update a worker profile.')
       }
-      const updated = await demoAuthService.updateWorkerProfile(user.id, input)
+      const updated = await supabaseService.updateWorkerProfile(user.id, input)
       setUser(updated)
       return updated
     },
@@ -117,7 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!user || user.role !== 'worker') {
         throw new Error('Only signed-in workers can update availability.')
       }
-      const updated = await demoAuthService.updateWorkerAvailability(user.id, availability)
+      const updated = await supabaseService.updateWorkerAvailability(user.id, availability)
       setUser(updated)
       return updated
     },
@@ -129,7 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!user || user.role !== 'worker') {
         throw new Error('Only signed-in workers can add portfolio samples.')
       }
-      const updated = await demoAuthService.addWorkerPortfolioItem(user.id, item)
+      const updated = await supabaseService.addWorkerPortfolioItem(user.id, item)
       setUser(updated)
       return updated
     },
@@ -137,11 +169,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const removeWorkerPortfolioItem = useCallback(
-    async (index: number) => {
+    async (itemIdOrIndex: string | number) => {
       if (!user || user.role !== 'worker') {
         throw new Error('Only signed-in workers can edit portfolio samples.')
       }
-      const updated = await demoAuthService.removeWorkerPortfolioItem(user.id, index)
+      const updated = await supabaseService.removeWorkerPortfolioItem(user.id, itemIdOrIndex)
       setUser(updated)
       return updated
     },
@@ -153,7 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!user || user.role !== 'customer') {
         throw new Error('Only signed-in customers can update customer profiles.')
       }
-      const updated = await demoAuthService.updateCustomerProfile(user.id, input)
+      const updated = await supabaseService.updateCustomerProfile(user.id, input)
       setUser(updated)
       return updated
     },
@@ -165,16 +197,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!user || user.role !== 'customer') {
         throw new Error('Only signed-in customers can save worker profiles.')
       }
-      const updated = await demoAuthService.toggleSavedWorker(user.id, workerId)
+      const updated = await supabaseService.toggleSavedWorker(user.id, workerId)
       setUser(updated)
       return updated
     },
     [user]
   )
 
-  const getAllPublicWorkers = useCallback(() => demoAuthService.getAllPublicWorkers(), [])
-  const getPublicWorkerById = useCallback(
-    (workerId: string) => demoAuthService.getPublicWorkerById(workerId),
+  const fetchPublicWorkers = useCallback(() => supabaseService.fetchPublicWorkers(), [])
+  const fetchPublicWorkerById = useCallback(
+    (workerId: string) => supabaseService.fetchPublicWorkerById(workerId),
     []
   )
 
@@ -187,14 +219,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       registerCustomer,
       login,
       logout,
+      refreshUser: syncFromSupabase,
       updateWorkerProfile,
       updateWorkerAvailability,
       addWorkerPortfolioItem,
       removeWorkerPortfolioItem,
       updateCustomerProfile,
       toggleSavedWorker,
-      getAllPublicWorkers,
-      getPublicWorkerById,
+      fetchPublicWorkers,
+      fetchPublicWorkerById,
     }),
     [
       user,
@@ -204,14 +237,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       registerCustomer,
       login,
       logout,
+      syncFromSupabase,
       updateWorkerProfile,
       updateWorkerAvailability,
       addWorkerPortfolioItem,
       removeWorkerPortfolioItem,
       updateCustomerProfile,
       toggleSavedWorker,
-      getAllPublicWorkers,
-      getPublicWorkerById,
+      fetchPublicWorkers,
+      fetchPublicWorkerById,
     ]
   )
 

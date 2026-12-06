@@ -1,5 +1,6 @@
 import { SAMPLE_WORKERS, WORKER_CATEGORIES } from '../data/sampleLandingData'
 import type {
+  AuthRegistrationResult,
   CustomerProfileUpdateInput,
   CustomerRegistrationInput,
   DemoCustomerAccount,
@@ -220,7 +221,7 @@ export const demoAuthService: AuthService = {
     return { session, user: matchedUser }
   },
 
-  async registerWorker(input: WorkerRegistrationInput): Promise<DemoWorkerAccount> {
+  async registerWorker(input: WorkerRegistrationInput): Promise<AuthRegistrationResult> {
     assertUniqueAccount(input.email, input.mobile)
 
     const now = new Date().toISOString()
@@ -265,10 +266,10 @@ export const demoAuthService: AuthService = {
       provider: 'demo-localstorage',
     })
 
-    return newWorker
+    return { user: newWorker, needsEmailConfirmation: false }
   },
 
-  async registerCustomer(input: CustomerRegistrationInput): Promise<DemoCustomerAccount> {
+  async registerCustomer(input: CustomerRegistrationInput): Promise<AuthRegistrationResult> {
     assertUniqueAccount(input.email, input.mobile)
 
     const now = new Date().toISOString()
@@ -302,23 +303,18 @@ export const demoAuthService: AuthService = {
       provider: 'demo-localstorage',
     })
 
-    return newCustomer
+    return { user: newCustomer, needsEmailConfirmation: false }
   },
 
   async login(input: LoginInput) {
-    const trimmed = input.identifier.trim()
+    const trimmed = input.email.trim()
     const users = readAllUsers()
-    const isEmail = trimmed.includes('@')
-    const normalizedIdentifier = isEmail
-      ? trimmed.toLowerCase()
-      : normalizeIndianMobile(trimmed)
+    const normalizedIdentifier = trimmed.toLowerCase()
 
-    const user = users.find((u) =>
-      isEmail ? u.email === normalizedIdentifier : u.mobile === normalizedIdentifier
-    )
+    const user = users.find((u) => u.email === normalizedIdentifier)
 
     if (!user) {
-      throw new Error('No demo account matches that email or mobile number. Please register first.')
+      throw new Error('No demo account matches that email address. Please register first.')
     }
 
     const verifiers = readAllVerifiers()
@@ -424,7 +420,7 @@ export const demoAuthService: AuthService = {
     return updated
   },
 
-  async removeWorkerPortfolioItem(userId: string, index: number) {
+  async removeWorkerPortfolioItem(userId: string, itemIdOrIndex: string | number) {
     const users = readAllUsers()
     const idx = users.findIndex((u) => u.id === userId && u.role === 'worker')
     if (idx === -1) {
@@ -434,7 +430,11 @@ export const demoAuthService: AuthService = {
     const existing = users[idx] as DemoWorkerAccount
     const updated: DemoWorkerAccount = {
       ...existing,
-      portfolioSamples: existing.portfolioSamples.filter((_, itemIdx) => itemIdx !== index),
+      portfolioSamples: existing.portfolioSamples.filter((item, itemIdx) =>
+        typeof itemIdOrIndex === 'string'
+          ? item.id !== itemIdOrIndex
+          : itemIdx !== itemIdOrIndex
+      ),
       updatedAt: new Date().toISOString(),
     }
 
@@ -500,7 +500,7 @@ export const demoAuthService: AuthService = {
     return updated
   },
 
-  getAllPublicWorkers(): WorkerProfile[] {
+  async fetchPublicWorkers(): Promise<WorkerProfile[]> {
     const demoWorkers = readAllUsers()
       .filter((u): u is DemoWorkerAccount => u.role === 'worker')
       .map((worker, idx) => mapDemoWorkerToPublicProfile(worker, idx))
@@ -508,7 +508,8 @@ export const demoAuthService: AuthService = {
     return [...demoWorkers.reverse(), ...SAMPLE_WORKERS]
   },
 
-  getPublicWorkerById(workerId: string): WorkerProfile | null {
-    return this.getAllPublicWorkers().find((w) => w.id === workerId) ?? null
+  async fetchPublicWorkerById(workerId: string): Promise<WorkerProfile | null> {
+    const workers = await this.fetchPublicWorkers()
+    return workers.find((w) => w.id === workerId) ?? null
   },
 }

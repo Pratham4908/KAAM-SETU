@@ -1,4 +1,7 @@
 import type {
+  CreateApplicationInput,
+  CreateJobInput,
+  CreateReviewInput,
   CustomerProfileUpdateInput,
   CustomerRegistrationInput,
   LoginInput,
@@ -125,16 +128,12 @@ export function validateCustomerRegistration(
 
 export function validateLogin(input: LoginInput): FieldErrors<keyof LoginInput> {
   const errors: FieldErrors<keyof LoginInput> = {}
-  const trimmed = input.identifier.trim()
+  const trimmed = input.email.trim()
 
   if (!trimmed) {
-    errors.identifier = 'Enter your registered email or 10-digit mobile number.'
-  } else if (trimmed.includes('@')) {
-    if (!isValidEmail(trimmed)) {
-      errors.identifier = 'Enter a valid email address.'
-    }
-  } else if (!isValidIndianMobile(trimmed)) {
-    errors.identifier = 'Enter a valid email address or 10-digit Indian mobile number.'
+    errors.email = 'Enter your registered email address.'
+  } else if (!isValidEmail(trimmed)) {
+    errors.email = 'Enter a valid email address.'
   }
 
   if (!input.password) {
@@ -222,6 +221,74 @@ export function validatePortfolioItem(
   }
   if (input.summary.trim().length < 10) {
     errors.summary = 'Add a brief summary of at least 10 characters.'
+  }
+
+  return errors
+}
+
+export function validateJobCreation(
+  input: CreateJobInput
+): FieldErrors<keyof CreateJobInput> {
+  const errors: FieldErrors<keyof CreateJobInput> = {}
+
+  if (input.title.trim().length < 4) {
+    errors.title = 'Enter a clear job title (at least 4 characters).'
+  }
+  if (!input.categoryId) {
+    errors.categoryId = 'Select the required trade category.'
+  }
+  if (input.description.trim().length < 15) {
+    errors.description = 'Describe the work scope in at least 15 characters.'
+  }
+  if (input.city.trim().length < 2) {
+    errors.city = 'Enter the job city.'
+  }
+  if (input.locality.trim().length < 2) {
+    errors.locality = 'Enter the site locality.'
+  }
+  if (
+    Number.isNaN(input.budgetInr) ||
+    input.budgetInr < 200 ||
+    input.budgetInr > 5000000
+  ) {
+    errors.budgetInr = 'Enter a realistic budget between ₹200 and ₹50,00,000.'
+  }
+  if (input.durationLabel.trim().length < 2) {
+    errors.durationLabel = 'Specify estimated duration (e.g. 3 Days).'
+  }
+
+  return errors
+}
+
+export function validateJobApplication(
+  input: CreateApplicationInput
+): FieldErrors<keyof CreateApplicationInput> {
+  const errors: FieldErrors<keyof CreateApplicationInput> = {}
+
+  if (input.coverNote.trim().length < 10) {
+    errors.coverNote = 'Write a short cover note (at least 10 characters) describing your relevant experience.'
+  }
+  if (
+    Number.isNaN(input.proposedRateInr) ||
+    input.proposedRateInr < 200 ||
+    input.proposedRateInr > 5000000
+  ) {
+    errors.proposedRateInr = 'Enter a proposed rate between ₹200 and ₹50,00,000.'
+  }
+
+  return errors
+}
+
+export function validateReviewInput(
+  input: CreateReviewInput
+): FieldErrors<keyof CreateReviewInput> {
+  const errors: FieldErrors<keyof CreateReviewInput> = {}
+
+  if (input.rating < 1 || input.rating > 5) {
+    errors.rating = 'Select a rating between 1 and 5 stars.'
+  }
+  if (input.comment.trim().length < 5) {
+    errors.comment = 'Write at least 5 characters in your review.'
   }
 
   return errors

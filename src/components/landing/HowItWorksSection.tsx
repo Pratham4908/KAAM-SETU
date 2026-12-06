@@ -110,8 +110,8 @@ export function HowItWorksSection() {
             className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold text-white transition hover:border-orange-500/40 hover:bg-white/10"
           >
             {activeRole === 'worker'
-              ? 'Preview Worker Onboarding Roadmap'
-              : 'Preview Customer Hiring Roadmap'}
+              ? 'Register as a Skilled Worker'
+              : 'Register as a Customer'}
             <ArrowRight className="h-4 w-4 text-orange-400" aria-hidden="true" />
           </Link>
         </div>

@@ -18,8 +18,8 @@ export function ProtectedRoute({ allowedRole, children }: ProtectedRouteProps) {
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
         <StateFeedback
           variant="loading"
-          title="Restoring demo session"
-          description="Checking your KAAM-SETU browser session..."
+          title="Checking session"
+          description="Verifying your KAAM-SETU Supabase session..."
           skeletonCount={3}
         />
       </section>
@@ -33,7 +33,7 @@ export function ProtectedRoute({ allowedRole, children }: ProtectedRouteProps) {
         replace
         state={{
           from: location.pathname,
-          authNotice: 'Please sign in with your demo account to view that dashboard.',
+          authNotice: 'Please sign in to access that dashboard.',
         }}
       />
     )

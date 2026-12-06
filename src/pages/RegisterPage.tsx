@@ -2,10 +2,13 @@ import {
   AlertCircle,
   ArrowRight,
   Camera,
+  CheckCircle2,
   Eye,
   EyeOff,
   Hammer,
+  MailCheck,
   Plus,
+  ShieldCheck,
   Trash2,
   UserCheck,
   Users,
@@ -13,7 +16,6 @@ import {
 } from 'lucide-react'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { DemoModeBanner } from '../components/common/DemoModeBanner'
 import { FormField, INPUT_BASE_CLASS, INPUT_ERROR_CLASS } from '../components/common/FormField'
 import { useAuth } from '../context/AuthContext'
 import { INDIAN_LANGUAGES, WORKER_CATEGORIES } from '../data/sampleLandingData'
@@ -46,6 +48,7 @@ export function RegisterPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null)
 
   // Shared fields
   const [fullName, setFullName] = useState('')
@@ -66,6 +69,7 @@ export function RegisterPage() {
   const [languages, setLanguages] = useState<string[]>(['Hindi'])
   const [customLanguageDraft, setCustomLanguageDraft] = useState('')
   const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined)
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [photoError, setPhotoError] = useState<string | null>(null)
 
   const [workerErrors, setWorkerErrors] = useState<
@@ -138,8 +142,9 @@ export function RegisterPage() {
     if (!file) return
     setPhotoError(null)
     try {
-      const dataUrl = await processProfilePhotoFile(file)
-      setPhotoDataUrl(dataUrl)
+      const processed = await processProfilePhotoFile(file)
+      setPhotoDataUrl(processed.dataUrl)
+      setPhotoFile(processed.file)
     } catch (err) {
       setPhotoError(err instanceof Error ? err.message : 'Unable to process image.')
     } finally {
@@ -170,6 +175,7 @@ export function RegisterPage() {
         locality,
         languages,
         photoDataUrl,
+        photoFile,
       }
 
       const validationErrors = validateWorkerRegistration(payload)
@@ -180,7 +186,11 @@ export function RegisterPage() {
 
       setIsSubmitting(true)
       try {
-        await registerWorker(payload)
+        const result = await registerWorker(payload)
+        if (result.needsEmailConfirmation) {
+          setConfirmationEmail(email.trim().toLowerCase())
+          return
+        }
         navigate('/worker-dashboard', { replace: true })
       } catch (err) {
         setSubmitError(err instanceof Error ? err.message : 'Registration failed.')
@@ -208,7 +218,11 @@ export function RegisterPage() {
 
     setIsSubmitting(true)
     try {
-      await registerCustomer(payload)
+      const result = await registerCustomer(payload)
+      if (result.needsEmailConfirmation) {
+        setConfirmationEmail(email.trim().toLowerCase())
+        return
+      }
       navigate('/customer-dashboard', { replace: true })
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Registration failed.')
@@ -218,6 +232,43 @@ export function RegisterPage() {
   }
 
   const errors = role === 'worker' ? workerErrors : customerErrors
+
+  if (confirmationEmail) {
+    return (
+      <section className="bg-setu-grid relative min-h-[78vh] py-14 sm:py-20">
+        <div className="mx-auto max-w-xl px-4 sm:px-6">
+          <div className="rounded-3xl border border-emerald-500/30 bg-[#0B1429]/95 p-7 text-center shadow-2xl sm:p-10">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-500/35 bg-emerald-500/15 text-emerald-400">
+              <MailCheck className="h-7 w-7" aria-hidden="true" />
+            </div>
+            <h1 className="font-display mt-5 text-2xl font-extrabold text-white sm:text-3xl">
+              Confirm Your Email Address
+            </h1>
+            <p className="mt-3 text-sm leading-relaxed text-slate-300">
+              Your KAAM-SETU account and profile have been created for{' '}
+              <strong className="text-white">{confirmationEmail}</strong>. Please click the
+              verification link sent to your inbox, then sign in to open your dashboard.
+            </p>
+            <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link
+                to="/login"
+                className="gradient-bg-brand inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white shadow-lg shadow-orange-500/20"
+              >
+                Continue to Sign In
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/"
+                className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold text-slate-200 hover:bg-white/10"
+              >
+                Back to Home
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section className="bg-setu-grid relative min-h-[82vh] py-12 sm:py-16">
@@ -232,18 +283,24 @@ export function RegisterPage() {
             KAAM-SETU Onboarding
           </p>
           <h1 className="font-display mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Create Your <span className="gradient-text-brand">Demo Account</span>
+            Create Your <span className="gradient-text-brand">KAAM-SETU Account</span>
           </h1>
           <p className="mt-2.5 text-sm text-slate-300 sm:text-base">
-            Register as a skilled worker to receive your digital KAAM-ID, or as a customer to
-            discover and save trusted talent.
+            Register as a skilled worker to receive your digital KAAM-ID, or as a customer to post
+            jobs and hire trusted talent.
           </p>
         </div>
 
-        <DemoModeBanner
-          className="mt-6"
-          description="Accounts created here are saved in your browser's localStorage with salted SHA-256 demo verification (no plaintext passwords stored). Supabase Auth will replace this in a later milestone."
-        />
+        <div className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/8 px-4 py-3 text-xs leading-relaxed text-emerald-100 sm:text-sm">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+          <div>
+            <span className="font-semibold text-emerald-200">Secured by Supabase Auth: </span>
+            <span className="text-emerald-100/90">
+              Accounts, profiles, portfolios, and jobs are persisted in PostgreSQL with Row Level
+              Security.
+            </span>
+          </div>
+        </div>
 
         {user && (
           <div className="mt-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm sm:flex-row sm:items-center">
@@ -349,7 +406,7 @@ export function RegisterPage() {
                 label="Indian Mobile Number"
                 required
                 error={errors.mobile}
-                hint="10 digits starting with 6–9 (optional +91 accepted)"
+                hint="10 digits starting with 6–9 (shared only upon accepted job)"
               >
                 <input
                   id="reg-mobile"
@@ -447,7 +504,9 @@ export function RegisterPage() {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword((prev) => !prev)}
-                    aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    aria-label={
+                      showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
+                    }
                     className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-lg p-1 text-slate-400 hover:text-white"
                   >
                     {showConfirmPassword ? (
@@ -724,7 +783,7 @@ export function RegisterPage() {
                   id="reg-photo"
                   label="Profile Photograph (Optional)"
                   error={photoError ?? undefined}
-                  hint="JPG, PNG, or WebP. Stored locally as a compressed preview image."
+                  hint="JPG, PNG, or WebP. Uploaded securely to Supabase Storage."
                 >
                   <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-dashed border-white/15 bg-[#060B18]/80 p-4">
                     {photoDataUrl ? (
@@ -756,7 +815,10 @@ export function RegisterPage() {
                       {photoDataUrl && (
                         <button
                           type="button"
-                          onClick={() => setPhotoDataUrl(undefined)}
+                          onClick={() => {
+                            setPhotoDataUrl(undefined)
+                            setPhotoFile(null)
+                          }}
                           className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-300 hover:text-rose-300"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -775,16 +837,23 @@ export function RegisterPage() {
               className="gradient-bg-brand inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold text-white shadow-xl shadow-orange-500/25 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 sm:text-base"
             >
               {isSubmitting
-                ? 'Creating Demo Account...'
+                ? 'Creating Account...'
                 : role === 'worker'
-                  ? 'Register & Generate Demo KAAM-ID'
-                  : 'Create Demo Customer Account'}
+                  ? 'Register & Generate KAAM-ID'
+                  : 'Create Customer Account'}
               <ArrowRight className="h-4.5 w-4.5" aria-hidden="true" />
             </button>
+
+            {role === 'worker' && (
+              <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                Your KAAM-ID badge is generated automatically on registration.
+              </p>
+            )}
           </form>
 
           <p className="mt-6 text-center text-sm text-slate-400">
-            Already registered in this browser?{' '}
+            Already have a KAAM-SETU account?{' '}
             <Link to="/login" className="font-semibold text-orange-300 hover:text-orange-200">
               Sign in to your dashboard
             </Link>

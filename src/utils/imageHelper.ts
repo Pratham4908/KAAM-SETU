@@ -1,11 +1,16 @@
 const MAX_FILE_BYTES = 5 * 1024 * 1024
 const TARGET_DIMENSION = 240
 
+export interface ProcessedPhoto {
+  dataUrl: string
+  file: File
+}
+
 /**
- * Validates and downscales an optional profile photograph into a compact JPEG Data URL
- * so demo profiles fit comfortably inside browser localStorage quotas.
+ * Validates and downscales an optional profile photograph into a compact 240px JPEG
+ * both as a Data URL preview and a clean File ready for Supabase Storage upload.
  */
-export async function processProfilePhotoFile(file: File): Promise<string> {
+export async function processProfilePhotoFile(file: File): Promise<ProcessedPhoto> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Please choose a valid image file (JPG, PNG, or WebP).')
   }
@@ -27,7 +32,7 @@ export async function processProfilePhotoFile(file: File): Promise<string> {
     reader.readAsDataURL(file)
   })
 
-  return await new Promise<string>((resolve) => {
+  return await new Promise<ProcessedPhoto>((resolve) => {
     const img = new Image()
     img.onload = () => {
       const scale = Math.min(TARGET_DIMENSION / img.width, TARGET_DIMENSION / img.height, 1)
@@ -38,13 +43,23 @@ export async function processProfilePhotoFile(file: File): Promise<string> {
       canvas.height = height
       const ctx = canvas.getContext('2d')
       if (!ctx) {
-        resolve(rawDataUrl)
+        resolve({ dataUrl: rawDataUrl, file })
         return
       }
       ctx.drawImage(img, 0, 0, width, height)
-      resolve(canvas.toDataURL('image/jpeg', 0.82))
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.82)
+      canvas.toBlob(
+        (blob) => {
+          const resizedFile = blob
+            ? new File([blob], 'avatar.jpg', { type: 'image/jpeg' })
+            : file
+          resolve({ dataUrl, file: resizedFile })
+        },
+        'image/jpeg',
+        0.82
+      )
     }
-    img.onerror = () => resolve(rawDataUrl)
+    img.onerror = () => resolve({ dataUrl: rawDataUrl, file })
     img.src = rawDataUrl
   })
 }
