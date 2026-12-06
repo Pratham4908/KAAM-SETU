@@ -9,15 +9,22 @@ import {
   PlusCircle,
   Search,
   Send,
+  ShieldCheck,
+  Sparkles,
   X,
 } from 'lucide-react'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { FormField, INPUT_BASE_CLASS, INPUT_ERROR_CLASS } from '../components/common/FormField'
 import { StateFeedback } from '../components/common/StateFeedback'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 import { WORKER_CATEGORIES } from '../data/sampleLandingData'
 import { useAsyncData } from '../hooks/useAsyncData'
+import {
+  fallbackRecommendJobPitch,
+  recommendJobPitchWithAi,
+} from '../services/geminiService'
 import { supabaseService } from '../services/supabaseService'
 import type {
   CreateApplicationInput,
@@ -30,6 +37,7 @@ import { validateJobApplication, type FieldErrors } from '../utils/validation'
 
 export function JobsMarketplacePage() {
   const { user } = useAuth()
+  const { locale, t } = useLanguage()
 
   const {
     data: marketplaceData,
@@ -47,7 +55,7 @@ export function JobsMarketplacePage() {
       return { jobs: openJobs, applications: myApps }
     },
     { jobs: [], applications: [] },
-    [user]
+    [user?.id, user?.role]
   )
 
   const jobs = marketplaceData.jobs
@@ -71,7 +79,20 @@ export function JobsMarketplacePage() {
   const [appErrors, setAppErrors] = useState<FieldErrors<keyof CreateApplicationInput>>({})
   const [appSubmitError, setAppSubmitError] = useState<string | null>(null)
   const [isApplying, setIsApplying] = useState(false)
+  const [isDraftingPitch, setIsDraftingPitch] = useState(false)
+  const [pitchNotice, setPitchNotice] = useState<string | null>(null)
   const [bannerMessage, setBannerMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!applyingJob) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setApplyingJob(null)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [applyingJob])
 
   const applicationByJobId = useMemo(() => {
     const map: Record<string, JobApplicationRecord> = {}
@@ -110,6 +131,26 @@ export function JobsMarketplacePage() {
     setCoverNote('')
     setAppErrors({})
     setAppSubmitError(null)
+    setPitchNotice(null)
+  }
+
+  const handleDraftPitchWithAi = async () => {
+    if (!applyingJob || user?.role !== 'worker') return
+    setIsDraftingPitch(true)
+    setPitchNotice(null)
+    try {
+      const pitch = await recommendJobPitchWithAi(user, applyingJob, locale)
+      setProposedRate(String(pitch.suggestedRateInr))
+      setCoverNote(pitch.coverNote)
+      setAppErrors({})
+      setPitchNotice(
+        pitch.source === 'gemini-2.5-flash'
+          ? `Drafted with Gemini 2.5 Flash (${pitch.fitScore}% fit: ${pitch.fitReason})`
+          : `Drafted with Smart Pitch Assistant (${pitch.fitScore}% fit: ${pitch.fitReason})`
+      )
+    } finally {
+      setIsDraftingPitch(false)
+    }
   }
 
   const handleApplicationSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -154,15 +195,13 @@ export function JobsMarketplacePage() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-orange-200 uppercase">
               <Briefcase className="h-3.5 w-3.5 text-orange-400" aria-hidden="true" />
-              Live Job Marketplace
+              {t.jobs.badge}
             </span>
             <h1 className="font-display mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-              Discover Open <span className="gradient-text-brand">Work Opportunities</span>
+              {t.jobs.titleLead}{' '}
+              <span className="gradient-text-brand">{t.jobs.titleHighlight}</span>
             </h1>
-            <p className="mt-2 max-w-2xl text-sm text-slate-300 sm:text-base">
-              Verified households and contractors post requirements directly. Workers apply with
-              transparent rates and track responses in their dashboard.
-            </p>
+            <p className="mt-2 max-w-2xl text-sm text-slate-300 sm:text-base">{t.jobs.subtitle}</p>
           </div>
 
           <div className="flex flex-wrap gap-2.5">
@@ -332,6 +371,8 @@ export function JobsMarketplacePage() {
                 const category = WORKER_CATEGORIES.find((c) => c.id === job.categoryId)
                 const existingApp = applicationByJobId[job.id]
                 const isOwnJob = user?.id === job.customerId
+                const workerFit =
+                  user?.role === 'worker' ? fallbackRecommendJobPitch(user, job) : null
 
                 return (
                   <article
@@ -343,9 +384,20 @@ export function JobsMarketplacePage() {
                         <span className="rounded-full border border-orange-500/30 bg-orange-500/12 px-3 py-1 text-xs font-semibold text-orange-200">
                           {category?.name ?? job.categoryId}
                         </span>
-                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 uppercase">
-                          Open
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {workerFit && (
+                            <span
+                              title={workerFit.fitReason}
+                              className="inline-flex items-center gap-1 rounded-full border border-pink-500/35 bg-pink-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-pink-200"
+                            >
+                              <Sparkles className="h-3 w-3 text-pink-300" aria-hidden="true" />
+                              {workerFit.fitScore}% AI Fit
+                            </span>
+                          )}
+                          <span className="rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 uppercase">
+                            Open
+                          </span>
+                        </div>
                       </div>
 
                       <h2 className="font-display mt-4 text-xl font-bold text-white">
@@ -484,6 +536,28 @@ export function JobsMarketplacePage() {
               {applyingJob.budgetInr.toLocaleString('en-IN')}
               {applyingJob.budgetType === 'daily' ? '/day' : ''}
             </p>
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-500/25 bg-orange-500/10 px-3.5 py-2.5 text-xs">
+              <span className="inline-flex items-center gap-1.5 text-orange-100">
+                <ShieldCheck className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                Fair-Work Guarantee: Clear written quote &amp; private contact protection
+              </span>
+              <button
+                type="button"
+                disabled={isDraftingPitch}
+                onClick={() => void handleDraftPitchWithAi()}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-pink-500/40 bg-pink-500/20 px-2.5 py-1 text-[11px] font-bold text-pink-100 transition hover:bg-pink-500/30 disabled:opacity-60"
+              >
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                {isDraftingPitch ? 'Drafting...' : 'Draft Pitch with Gemini AI'}
+              </button>
+            </div>
+
+            {pitchNotice && (
+              <p role="status" className="mt-2.5 text-xs font-medium text-emerald-300">
+                {pitchNotice}
+              </p>
+            )}
 
             {appSubmitError && (
               <div

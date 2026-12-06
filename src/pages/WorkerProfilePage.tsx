@@ -7,10 +7,12 @@ import {
   Briefcase,
   CheckCircle2,
   Clock,
+  Copy,
   Edit3,
   Globe,
   MapPin,
   MessageSquarePlus,
+  ShieldCheck,
   Star,
 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
@@ -19,12 +21,14 @@ import { FormField, INPUT_BASE_CLASS, INPUT_ERROR_CLASS } from '../components/co
 import { QrIdentityBadge } from '../components/common/QrIdentityBadge'
 import { StateFeedback } from '../components/common/StateFeedback'
 import { WorkerAvatar } from '../components/common/WorkerAvatar'
+import { BeforeAfterPortfolioCard } from '../components/workers/BeforeAfterPortfolioCard'
 import { useAuth } from '../context/AuthContext'
 import { WORKER_CATEGORIES } from '../data/sampleLandingData'
 import { useAsyncData } from '../hooks/useAsyncData'
 import { supabaseService } from '../services/supabaseService'
 import type { WorkerAvailability, WorkerProfile } from '../types'
 import { cn } from '../utils/cn'
+import { computeWorkerTrustSummary } from '../utils/trustScore'
 import { validateReviewInput, type FieldErrors } from '../utils/validation'
 
 const AVAILABILITY_STYLES: Record<WorkerAvailability, string> = {
@@ -35,6 +39,10 @@ const AVAILABILITY_STYLES: Record<WorkerAvailability, string> = {
 
 export function WorkerProfilePage() {
   const { id } = useParams<{ id: string }>()
+  return <WorkerProfileContent key={id ?? 'missing'} id={id} />
+}
+
+function WorkerProfileContent({ id }: { id?: string }) {
   const navigate = useNavigate()
   const { user, fetchPublicWorkerById, toggleSavedWorker } = useAuth()
 
@@ -64,6 +72,9 @@ export function WorkerProfilePage() {
   const [reviewSubmitError, setReviewSubmitError] = useState<string | null>(null)
   const [reviewBanner, setReviewBanner] = useState<string | null>(null)
   const [isSubmittingReview, setIsSubmittingReview] = useState(false)
+  const [isSavingWorker, setIsSavingWorker] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [copiedLink, setCopiedLink] = useState(false)
 
   const activeRating = rating ?? existingCustomerReview?.rating ?? 5
   const activeComment = comment ?? existingCustomerReview?.comment ?? ''
@@ -118,6 +129,31 @@ export function WorkerProfilePage() {
   const formattedLocation = [worker.locality, worker.city, worker.state]
     .filter(Boolean)
     .join(', ')
+  const trustSummary = computeWorkerTrustSummary(worker)
+
+  const handleCopyLink = async () => {
+    const shareUrl = `${window.location.origin}/worker/${worker.id}`
+    try {
+      await navigator.clipboard?.writeText(shareUrl)
+      setCopiedLink(true)
+      setTimeout(() => setCopiedLink(false), 2500)
+    } catch {
+      setCopiedLink(false)
+    }
+  }
+
+  const handleToggleSave = async () => {
+    if (!isCustomer || !canPersistActions) return
+    setSaveError(null)
+    setIsSavingWorker(true)
+    try {
+      await toggleSavedWorker(worker.id)
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Unable to update saved worker.')
+    } finally {
+      setIsSavingWorker(false)
+    }
+  }
 
   const handleReviewSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -177,9 +213,10 @@ export function WorkerProfilePage() {
             {isCustomer && canPersistActions && (
               <button
                 type="button"
-                onClick={() => void toggleSavedWorker(worker.id)}
+                disabled={isSavingWorker}
+                onClick={() => void handleToggleSave()}
                 className={cn(
-                  'inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold transition',
+                  'inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60',
                   isSaved
                     ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
                     : 'border-orange-500/40 bg-orange-500/15 text-orange-100 hover:bg-orange-500/25'
@@ -209,6 +246,16 @@ export function WorkerProfilePage() {
             )}
           </div>
         </div>
+
+        {saveError && (
+          <div
+            role="alert"
+            className="mt-4 flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/12 px-4 py-3 text-xs text-rose-200 sm:text-sm"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
+            <span>{saveError}</span>
+          </div>
+        )}
 
         {!canPersistActions && (
           <div className="mt-5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-100 sm:text-sm">
@@ -276,10 +323,22 @@ export function WorkerProfilePage() {
 
             {/* QR Badge */}
             <div className="flex shrink-0 flex-row items-center gap-4 rounded-2xl border border-white/10 bg-[#060B18] p-4 md:flex-col md:text-center">
-              <QrIdentityBadge kaamId={worker.kaamId} size="md" />
+              <QrIdentityBadge
+                kaamId={worker.kaamId}
+                profilePath={`/worker/${worker.id}`}
+                size="md"
+              />
               <div>
                 <p className="font-mono text-xs font-bold text-white">{worker.kaamId}</p>
-                <p className="mt-0.5 text-[11px] text-slate-400">QR Identity Badge</p>
+                <p className="mt-0.5 text-[11px] text-slate-400">Scannable QR KAAM-ID</p>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyLink()}
+                  className="mt-2 inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-orange-200 hover:border-orange-500/40"
+                >
+                  <Copy className="h-3 w-3" aria-hidden="true" />
+                  {copiedLink ? 'Link Copied' : 'Share Profile Link'}
+                </button>
               </div>
             </div>
           </div>
@@ -322,6 +381,35 @@ export function WorkerProfilePage() {
               <p className="mt-1 text-sm font-semibold text-white">
                 {worker.languages.join(', ')}
               </p>
+            </div>
+          </div>
+
+          {/* Trust & Verification System */}
+          <div className="mt-6 rounded-2xl border border-emerald-500/25 bg-emerald-500/8 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-200 sm:text-sm">
+                <ShieldCheck className="h-4.5 w-4.5 text-emerald-400" aria-hidden="true" />
+                <span>Trust Tier: {trustSummary.tier}</span>
+              </div>
+              <span className="font-mono text-xs font-bold text-emerald-300">
+                Trust Score: {trustSummary.score}/100
+              </span>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {trustSummary.signals.map((sig) => (
+                <span
+                  key={sig.label}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium',
+                    sig.met
+                      ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-200'
+                      : 'border-white/10 bg-white/5 text-slate-400'
+                  )}
+                >
+                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                  {sig.label}
+                </span>
+              ))}
             </div>
           </div>
 
@@ -368,23 +456,10 @@ export function WorkerProfilePage() {
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
                   {worker.portfolioSamples.map((sample, idx) => (
-                    <div
+                    <BeforeAfterPortfolioCard
                       key={sample.id ?? `${sample.title}-${idx}`}
-                      className="rounded-2xl border border-white/10 bg-[#060B18] p-5"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-display text-base font-bold text-white">
-                          {sample.title}
-                        </h3>
-                        <span className="shrink-0 rounded-md bg-orange-500/15 px-2.5 py-0.5 text-xs font-semibold text-orange-300">
-                          {sample.duration}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs text-slate-400">{sample.location}</p>
-                      <p className="mt-2.5 text-sm leading-relaxed text-slate-300">
-                        {sample.summary}
-                      </p>
-                    </div>
+                      sample={sample}
+                    />
                   ))}
                 </div>
               )}

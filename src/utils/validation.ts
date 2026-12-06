@@ -107,10 +107,11 @@ export function validateWorkerRegistration(
 
   if (
     Number.isNaN(input.experienceYears) ||
+    !Number.isInteger(input.experienceYears) ||
     input.experienceYears < 0 ||
     input.experienceYears > 60
   ) {
-    errors.experienceYears = 'Enter experience between 0 and 60 years.'
+    errors.experienceYears = 'Enter whole years of experience between 0 and 60.'
   }
 
   if (input.languages.length === 0) {
@@ -159,17 +160,19 @@ export function validateWorkerProfileUpdate(
   }
   if (
     Number.isNaN(input.experienceYears) ||
+    !Number.isInteger(input.experienceYears) ||
     input.experienceYears < 0 ||
     input.experienceYears > 60
   ) {
-    errors.experienceYears = 'Experience must be between 0 and 60 years.'
+    errors.experienceYears = 'Experience must be a whole number between 0 and 60 years.'
   }
   if (
     Number.isNaN(input.dailyRateInr) ||
+    !Number.isInteger(input.dailyRateInr) ||
     input.dailyRateInr < 200 ||
     input.dailyRateInr > 25000
   ) {
-    errors.dailyRateInr = 'Enter a realistic daily rate between ₹200 and ₹25,000.'
+    errors.dailyRateInr = 'Enter a whole-rupee daily rate between ₹200 and ₹25,000.'
   }
   if (input.city.trim().length < 2) {
     errors.city = 'City is required.'
@@ -248,10 +251,11 @@ export function validateJobCreation(
   }
   if (
     Number.isNaN(input.budgetInr) ||
+    !Number.isInteger(input.budgetInr) ||
     input.budgetInr < 200 ||
     input.budgetInr > 5000000
   ) {
-    errors.budgetInr = 'Enter a realistic budget between ₹200 and ₹50,00,000.'
+    errors.budgetInr = 'Enter a whole-rupee budget between ₹200 and ₹50,00,000.'
   }
   if (input.durationLabel.trim().length < 2) {
     errors.durationLabel = 'Specify estimated duration (e.g. 3 Days).'
@@ -270,10 +274,11 @@ export function validateJobApplication(
   }
   if (
     Number.isNaN(input.proposedRateInr) ||
+    !Number.isInteger(input.proposedRateInr) ||
     input.proposedRateInr < 200 ||
     input.proposedRateInr > 5000000
   ) {
-    errors.proposedRateInr = 'Enter a proposed rate between ₹200 and ₹50,00,000.'
+    errors.proposedRateInr = 'Enter a whole-rupee proposed rate between ₹200 and ₹50,00,000.'
   }
 
   return errors

@@ -1,12 +1,14 @@
 import { ArrowRight, CheckCircle2, Hammer, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useLanguage } from '../../context/LanguageContext'
 import { JOURNEY_STEPS } from '../../data/sampleLandingData'
 import type { JourneyRole } from '../../types'
 import { cn } from '../../utils/cn'
 import { SectionHeader } from '../common/SectionHeader'
 
 export function HowItWorksSection() {
+  const { t } = useLanguage()
   const [activeRole, setActiveRole] = useState<JourneyRole>('worker')
   const steps = JOURNEY_STEPS[activeRole]
 
@@ -17,10 +19,10 @@ export function HowItWorksSection() {
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeader
-          eyebrow="Two-Sided Ecosystem"
-          title="Built for Both"
-          highlight="Karigars & Customers"
-          description="Whether you are a skilled worker building your professional identity or a homeowner hiring for a project, every step is designed for clarity and trust."
+          eyebrow={t.howItWorks.eyebrow}
+          title={t.howItWorks.title}
+          highlight={t.howItWorks.highlight}
+          description={t.howItWorks.description}
         />
 
         {/* Role Journey Switcher */}
@@ -43,7 +45,7 @@ export function HowItWorksSection() {
               )}
             >
               <Hammer className="h-4 w-4" aria-hidden="true" />
-              For Skilled Workers
+              {t.howItWorks.workerTab}
             </button>
 
             <button
@@ -59,7 +61,7 @@ export function HowItWorksSection() {
               )}
             >
               <Users className="h-4 w-4" aria-hidden="true" />
-              For Customers &amp; Contractors
+              {t.howItWorks.customerTab}
             </button>
           </div>
         </div>

@@ -1,20 +1,25 @@
 import {
+  AlertCircle,
   BadgeCheck,
   Bookmark,
   BookmarkCheck,
   Clock,
   ExternalLink,
   MapPin,
+  Scale,
   Search,
   Star,
   Users,
   X,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { AiWorkerMatcher } from '../components/ai/AiWorkerMatcher'
 import { StateFeedback } from '../components/common/StateFeedback'
 import { WorkerAvatar } from '../components/common/WorkerAvatar'
+import { WorkerCompareModal } from '../components/workers/WorkerCompareModal'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 import { WORKER_CATEGORIES } from '../data/sampleLandingData'
 import { useAsyncData } from '../hooks/useAsyncData'
 import type {
@@ -31,7 +36,9 @@ const AVAILABILITY_STYLES: Record<WorkerAvailability, string> = {
 }
 
 export function WorkersDirectoryPage() {
+  const navigate = useNavigate()
   const { user, fetchPublicWorkers, toggleSavedWorker } = useAuth()
+  const { t } = useLanguage()
 
   const {
     data: workers,
@@ -42,16 +49,24 @@ export function WorkersDirectoryPage() {
 
   const [selectedCategory, setSelectedCategory] = useState<TradeCategoryId>('all')
   const [availabilityFilter, setAvailabilityFilter] = useState<'all' | WorkerAvailability>('all')
+  const [minExperience, setMinExperience] = useState<number>(0)
+  const [sortBy, setSortBy] = useState<'newest' | 'experience' | 'rating' | 'rate_low'>('newest')
   const [searchQuery, setSearchQuery] = useState('')
   const [savingWorkerId, setSavingWorkerId] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [compareIds, setCompareIds] = useState<string[]>([])
+  const [showCompareModal, setShowCompareModal] = useState(false)
 
   const filteredWorkers = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
-    return workers.filter((worker) => {
+    const base = workers.filter((worker) => {
       if (selectedCategory !== 'all' && worker.categoryId !== selectedCategory) {
         return false
       }
       if (availabilityFilter !== 'all' && worker.availability !== availabilityFilter) {
+        return false
+      }
+      if (minExperience > 0 && worker.experienceYears < minExperience) {
         return false
       }
       if (!query) return true
@@ -67,19 +82,52 @@ export function WorkersDirectoryPage() {
         .toLowerCase()
       return haystack.includes(query)
     })
-  }, [workers, selectedCategory, availabilityFilter, searchQuery])
+
+    if (sortBy === 'experience') {
+      return [...base].sort((a, b) => b.experienceYears - a.experienceYears)
+    }
+    if (sortBy === 'rating') {
+      return [...base].sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount)
+    }
+    if (sortBy === 'rate_low') {
+      return [...base].sort((a, b) => a.dailyRateInr - b.dailyRateInr)
+    }
+    return base
+  }, [workers, selectedCategory, availabilityFilter, minExperience, sortBy, searchQuery])
+
+  const compareWorkers = useMemo(
+    () => workers.filter((w) => compareIds.includes(w.id)),
+    [workers, compareIds]
+  )
 
   const resetFilters = () => {
     setSelectedCategory('all')
     setAvailabilityFilter('all')
+    setMinExperience(0)
+    setSortBy('newest')
     setSearchQuery('')
+  }
+
+  const toggleCompare = (workerId: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(workerId)) {
+        return prev.filter((id) => id !== workerId)
+      }
+      if (prev.length >= 3) {
+        return [...prev.slice(1), workerId]
+      }
+      return [...prev, workerId]
+    })
   }
 
   const handleToggleSave = async (workerId: string) => {
     if (user?.role !== 'customer') return
+    setSaveError(null)
     setSavingWorkerId(workerId)
     try {
       await toggleSavedWorker(workerId)
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Unable to update saved worker.')
     } finally {
       setSavingWorkerId(null)
     }
@@ -94,14 +142,14 @@ export function WorkersDirectoryPage() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-orange-200 uppercase">
               <Users className="h-3.5 w-3.5 text-orange-400" aria-hidden="true" />
-              Live Worker Directory
+              {t.directory.badge}
             </span>
             <h1 className="font-display mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-              Find Verified <span className="gradient-text-brand">Skilled Workers</span>
+              {t.directory.titleLead}{' '}
+              <span className="gradient-text-brand">{t.directory.titleHighlight}</span>
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-300 sm:text-base">
-              Browse registered karigars and technicians from Supabase by trade, city, availability,
-              skills, and customer ratings.
+              {t.directory.subtitle}
             </p>
           </div>
 
@@ -123,10 +171,13 @@ export function WorkersDirectoryPage() {
           </div>
         </div>
 
+        {/* AI Recommendation Matcher */}
+        <AiWorkerMatcher workers={workers} />
+
         {/* Search & Filters */}
-        <div className="mt-8 rounded-2xl border border-white/12 bg-[#0B1429]/95 p-4 sm:p-5">
+        <div className="mt-6 rounded-2xl border border-white/12 bg-[#0B1429]/95 p-4 sm:p-5">
           <div className="grid gap-3 lg:grid-cols-12">
-            <div className="relative lg:col-span-6">
+            <div className="relative lg:col-span-4">
               <label htmlFor="dir-worker-search" className="sr-only">
                 Search workers by name, skill, city, or KAAM-ID
               </label>
@@ -154,7 +205,7 @@ export function WorkersDirectoryPage() {
               )}
             </div>
 
-            <div className="lg:col-span-3">
+            <div className="lg:col-span-2">
               <label htmlFor="dir-availability" className="sr-only">
                 Filter by availability
               </label>
@@ -164,7 +215,7 @@ export function WorkersDirectoryPage() {
                 onChange={(e) =>
                   setAvailabilityFilter(e.target.value as 'all' | WorkerAvailability)
                 }
-                className="w-full rounded-xl border border-white/12 bg-[#060B18] px-3.5 py-2.5 text-sm text-white focus:border-orange-500/60 focus:outline-none"
+                className="w-full rounded-xl border border-white/12 bg-[#060B18] px-3 py-2.5 text-sm text-white focus:border-orange-500/60 focus:outline-none"
               >
                 <option value="all">All Availability</option>
                 <option value="Available This Week">Available This Week</option>
@@ -173,13 +224,51 @@ export function WorkersDirectoryPage() {
               </select>
             </div>
 
-            <div className="flex items-center justify-between gap-3 text-xs text-slate-400 lg:col-span-3 lg:justify-end">
+            <div className="lg:col-span-2">
+              <label htmlFor="dir-experience" className="sr-only">
+                Filter by minimum experience
+              </label>
+              <select
+                id="dir-experience"
+                value={minExperience}
+                onChange={(e) => setMinExperience(Number(e.target.value))}
+                className="w-full rounded-xl border border-white/12 bg-[#060B18] px-3 py-2.5 text-sm text-white focus:border-orange-500/60 focus:outline-none"
+              >
+                <option value={0}>Any Experience</option>
+                <option value={2}>2+ Years Exp</option>
+                <option value={5}>5+ Years Exp</option>
+                <option value={10}>10+ Years Exp</option>
+              </select>
+            </div>
+
+            <div className="lg:col-span-2">
+              <label htmlFor="dir-sort" className="sr-only">
+                Sort workers
+              </label>
+              <select
+                id="dir-sort"
+                value={sortBy}
+                onChange={(e) =>
+                  setSortBy(e.target.value as 'newest' | 'experience' | 'rating' | 'rate_low')
+                }
+                className="w-full rounded-xl border border-white/12 bg-[#060B18] px-3 py-2.5 text-sm text-white focus:border-orange-500/60 focus:outline-none"
+              >
+                <option value="newest">Newest Registered</option>
+                <option value="rating">Highest Rated</option>
+                <option value="experience">Most Experienced</option>
+                <option value="rate_low">Lowest Daily Rate</option>
+              </select>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 text-xs text-slate-400 lg:col-span-2 lg:justify-end">
               <span>
                 <strong className="text-white">{filteredWorkers.length}</strong> worker
-                {filteredWorkers.length === 1 ? '' : 's'} found
+                {filteredWorkers.length === 1 ? '' : 's'}
               </span>
               {(selectedCategory !== 'all' ||
                 availabilityFilter !== 'all' ||
+                minExperience > 0 ||
+                sortBy !== 'newest' ||
                 searchQuery) && (
                 <button
                   type="button"
@@ -224,6 +313,16 @@ export function WorkersDirectoryPage() {
         </div>
 
         {/* Results */}
+        {saveError && (
+          <div
+            role="alert"
+            className="mt-6 flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/12 px-4 py-3 text-sm text-rose-200"
+          >
+            <AlertCircle className="h-4.5 w-4.5 shrink-0 text-rose-400" aria-hidden="true" />
+            <span>{saveError}</span>
+          </div>
+        )}
+
         <div className="mt-8">
           {viewState === 'loading' ? (
             <StateFeedback
@@ -246,9 +345,7 @@ export function WorkersDirectoryPage() {
               title="No registered workers in the database yet"
               description="Be the first karigar to create a Supabase-backed worker profile, or inspect the 6 sample showcase cards on the landing page."
               actionLabel="Explore Sample Showcase"
-              onAction={() => {
-                window.location.href = '/#featured-workers'
-              }}
+              onAction={() => navigate('/#featured-workers')}
             />
           ) : filteredWorkers.length === 0 ? (
             <StateFeedback
@@ -350,14 +447,30 @@ export function WorkersDirectoryPage() {
                       </div>
                     )}
 
-                    <div className="mt-5 flex gap-2.5 border-t border-white/10 pt-4">
+                    <div className="mt-5 flex flex-wrap gap-2 border-t border-white/10 pt-4">
                       <Link
                         to={`/worker/${worker.id}`}
-                        className="gradient-bg-brand inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-orange-500/20 sm:text-sm"
+                        className="gradient-bg-brand inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-bold text-white shadow-lg shadow-orange-500/20 sm:text-sm"
                       >
                         View Public Profile
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => toggleCompare(worker.id)}
+                        aria-pressed={compareIds.includes(worker.id)}
+                        aria-label={`Compare ${worker.name}`}
+                        className={cn(
+                          'inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border px-3 py-2.5 text-xs font-semibold transition',
+                          compareIds.includes(worker.id)
+                            ? 'border-orange-500/50 bg-orange-500/20 text-orange-100'
+                            : 'border-white/15 bg-white/5 text-slate-200 hover:border-orange-500/40'
+                        )}
+                      >
+                        <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                        {compareIds.includes(worker.id) ? 'Selected' : 'Compare'}
+                      </button>
 
                       {isCustomer && (
                         <button
@@ -386,6 +499,41 @@ export function WorkersDirectoryPage() {
             </div>
           )}
         </div>
+
+        {compareWorkers.length > 0 && (
+          <div className="fixed right-4 bottom-5 left-4 z-40 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-500/45 bg-[#0B1429]/95 px-5 py-3.5 shadow-2xl backdrop-blur-xl">
+            <div className="flex items-center gap-2 text-xs text-white sm:text-sm">
+              <Scale className="h-4 w-4 text-orange-400" aria-hidden="true" />
+              <span>
+                <strong>{compareWorkers.length}</strong>/3 workers selected for comparison
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCompareIds([])}
+                className="cursor-pointer rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-300"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCompareModal(true)}
+                className="gradient-bg-brand cursor-pointer rounded-xl px-4 py-1.5 text-xs font-bold text-white shadow-md shadow-orange-500/20"
+              >
+                {t.directory.compareAction} ({compareWorkers.length})
+              </button>
+            </div>
+          </div>
+        )}
+
+        <WorkerCompareModal
+          workers={showCompareModal ? compareWorkers : []}
+          onRemoveWorker={(id) => {
+            setCompareIds((prev) => prev.filter((item) => item !== id))
+          }}
+          onClose={() => setShowCompareModal(false)}
+        />
       </div>
     </section>
   )

@@ -1,9 +1,11 @@
 import {
+  Award,
   BadgeCheck,
   Briefcase,
   Camera,
   CheckCircle2,
   Clock,
+  Copy,
   Edit3,
   ExternalLink,
   FolderPlus,
@@ -15,18 +17,24 @@ import {
   Phone,
   Plus,
   Save,
-  Trash2,
+  Sparkles,
+  Upload,
   X,
 } from 'lucide-react'
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ActivityTimeline, type ActivityEventItem } from '../components/common/ActivityTimeline'
 import { FormField, INPUT_BASE_CLASS, INPUT_ERROR_CLASS } from '../components/common/FormField'
 import { QrIdentityBadge } from '../components/common/QrIdentityBadge'
 import { StateFeedback } from '../components/common/StateFeedback'
 import { WorkerAvatar } from '../components/common/WorkerAvatar'
+import { BeforeAfterPortfolioCard } from '../components/workers/BeforeAfterPortfolioCard'
+import { SkillAssessmentModal } from '../components/workers/SkillAssessmentModal'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 import { INDIAN_LANGUAGES, WORKER_CATEGORIES } from '../data/sampleLandingData'
 import { useAsyncData } from '../hooks/useAsyncData'
+import { enhancePortfolioProjectWithAi } from '../services/geminiService'
 import { supabaseService } from '../services/supabaseService'
 import type {
   DemoWorkerAccount,
@@ -86,6 +94,7 @@ export function WorkerDashboardPage() {
     addWorkerPortfolioItem,
     removeWorkerPortfolioItem,
   } = useAuth()
+  const { locale } = useLanguage()
   const navigate = useNavigate()
 
   const worker = user as DemoWorkerAccount
@@ -94,6 +103,10 @@ export function WorkerDashboardPage() {
   const [statusBanner, setStatusBanner] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [isSavingProfile, setIsSavingProfile] = useState(false)
+  const [isUpdatingAvailability, setIsUpdatingAvailability] = useState(false)
+  const [isAddingPortfolio, setIsAddingPortfolio] = useState(false)
+  const [deletingSampleId, setDeletingSampleId] = useState<string | number | null>(null)
+  const [withdrawingAppId, setWithdrawingAppId] = useState<string | null>(null)
 
   // Edit Profile form state
   const [fullName, setFullName] = useState(worker.fullName)
@@ -117,12 +130,25 @@ export function WorkerDashboardPage() {
   // Portfolio add form state
   const [showPortfolioForm, setShowPortfolioForm] = useState(false)
   const [portfolioTitle, setPortfolioTitle] = useState('')
+  const [portfolioCategory, setPortfolioCategory] = useState('Completed Site Project')
   const [portfolioLocation, setPortfolioLocation] = useState(`${worker.locality}, ${worker.city}`)
   const [portfolioDuration, setPortfolioDuration] = useState('')
   const [portfolioSummary, setPortfolioSummary] = useState('')
+  const [portfolioVideoUrl, setPortfolioVideoUrl] = useState('')
+  const [beforePhotoFile, setBeforePhotoFile] = useState<File | null>(null)
+  const [beforePreviewUrl, setBeforePreviewUrl] = useState<string | null>(null)
+  const [afterPhotoFile, setAfterPhotoFile] = useState<File | null>(null)
+  const [afterPreviewUrl, setAfterPreviewUrl] = useState<string | null>(null)
+  const [portfolioAiNotes, setPortfolioAiNotes] = useState('')
+  const [portfolioAiTip, setPortfolioAiTip] = useState<string | null>(null)
+  const [isPolishingPortfolio, setIsPolishingPortfolio] = useState(false)
   const [portfolioErrors, setPortfolioErrors] = useState<
     FieldErrors<keyof PortfolioHighlight>
   >({})
+
+  const [showSkillCheck, setShowSkillCheck] = useState(false)
+  const [skillCheckPassed, setSkillCheckPassed] = useState(false)
+  const [copiedKaamLink, setCopiedKaamLink] = useState(false)
 
   // Job applications state
   const {
@@ -137,6 +163,32 @@ export function WorkerDashboardPage() {
   )
 
   const completion = useMemo(() => calculateWorkerCompletion(worker), [worker])
+  const activityEvents = useMemo<ActivityEventItem[]>(() => {
+    const events: ActivityEventItem[] = applications.map((app) => ({
+      id: `app-${app.id}`,
+      title:
+        app.status === 'accepted'
+          ? `Accepted for "${app.job?.title ?? 'Job'}" — Contact Unlocked`
+          : `Application ${app.status}: ${app.job?.title ?? 'Job'}`,
+      detail:
+        app.customerNote?.trim() ||
+        `Proposed ₹${app.proposedRateInr.toLocaleString('en-IN')} · ${app.job?.city ?? 'Local site'}`,
+      timestamp: app.updatedAt,
+      tone: app.status === 'accepted' ? 'success' : app.status === 'shortlisted' ? 'highlight' : 'info',
+    }))
+    for (const sample of worker.portfolioSamples) {
+      if (sample.createdAt) {
+        events.push({
+          id: `pf-${sample.id ?? sample.title}`,
+          title: `Portfolio Added: ${sample.title}`,
+          detail: `${sample.location} · ${sample.duration}`,
+          timestamp: sample.createdAt,
+          tone: 'highlight',
+        })
+      }
+    }
+    return events.sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+  }, [applications, worker.portfolioSamples])
   const initials = useMemo(() => {
     const parts = worker.fullName.trim().split(/\s+/).filter(Boolean)
     if (parts.length === 0) return 'KS'
@@ -166,11 +218,14 @@ export function WorkerDashboardPage() {
   const handleAvailabilityChange = async (nextAvailability: WorkerAvailability) => {
     setActionError(null)
     setStatusBanner(null)
+    setIsUpdatingAvailability(true)
     try {
       await updateWorkerAvailability(nextAvailability)
       setStatusBanner(`Availability updated to "${nextAvailability}".`)
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Could not update availability.')
+    } finally {
+      setIsUpdatingAvailability(false)
     }
   }
 
@@ -253,46 +308,147 @@ export function WorkerDashboardPage() {
     }
   }
 
+  const handlePortfolioPhotoSelect = async (
+    event: ChangeEvent<HTMLInputElement>,
+    kind: 'before' | 'after'
+  ) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setActionError(null)
+    try {
+      const processed = await processProfilePhotoFile(file)
+      if (kind === 'before') {
+        setBeforePhotoFile(processed.file)
+        setBeforePreviewUrl(processed.dataUrl)
+      } else {
+        setAfterPhotoFile(processed.file)
+        setAfterPreviewUrl(processed.dataUrl)
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to process portfolio photo.')
+    } finally {
+      event.target.value = ''
+    }
+  }
+
+  const handlePolishPortfolioWithAi = async () => {
+    const sourceNotes = portfolioAiNotes.trim() || portfolioSummary.trim() || portfolioTitle.trim()
+    if (sourceNotes.length < 8) {
+      setActionError('Enter rough project notes (at least 8 characters) to enhance with AI.')
+      return
+    }
+    setActionError(null)
+    setIsPolishingPortfolio(true)
+    try {
+      const enhanced = await enhancePortfolioProjectWithAi(sourceNotes, locale)
+      setPortfolioTitle(enhanced.title)
+      setPortfolioCategory(enhanced.workCategory)
+      if (!portfolioDuration.trim()) setPortfolioDuration(enhanced.duration)
+      setPortfolioSummary(enhanced.summary)
+      setPortfolioErrors({})
+      setPortfolioAiTip(
+        `${enhanced.source === 'gemini-2.5-flash' ? 'Polished by Gemini 2.5 Flash' : 'Structured by Smart Portfolio Assistant'}: ${enhanced.verificationTip}`
+      )
+    } finally {
+      setIsPolishingPortfolio(false)
+    }
+  }
+
+  const handleCopyProfileLink = async () => {
+    const url = `${window.location.origin}/worker/${worker.id}`
+    try {
+      await navigator.clipboard?.writeText(url)
+      setCopiedKaamLink(true)
+      setTimeout(() => setCopiedKaamLink(false), 2500)
+    } catch {
+      setCopiedKaamLink(false)
+    }
+  }
+
   const handleAddPortfolio = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setActionError(null)
     setStatusBanner(null)
 
-    const item: PortfolioHighlight = {
+    const baseItem: PortfolioHighlight = {
       title: portfolioTitle,
       location: portfolioLocation,
       duration: portfolioDuration,
       summary: portfolioSummary,
+      workCategory: portfolioCategory.trim() || undefined,
+      videoUrl: portfolioVideoUrl.trim() || undefined,
     }
 
-    const validationErrors = validatePortfolioItem(item)
+    const validationErrors = validatePortfolioItem(baseItem)
     setPortfolioErrors(validationErrors)
     if (Object.values(validationErrors).some(Boolean)) {
       return
     }
 
+    setIsAddingPortfolio(true)
     try {
-      await addWorkerPortfolioItem(item)
+      const [beforePhotoUrl, afterPhotoUrl] = await Promise.all([
+        beforePhotoFile
+          ? supabaseService.uploadPortfolioImage(worker.id, beforePhotoFile, 'before')
+          : Promise.resolve(undefined),
+        afterPhotoFile
+          ? supabaseService.uploadPortfolioImage(worker.id, afterPhotoFile, 'after')
+          : Promise.resolve(undefined),
+      ])
+
+      await addWorkerPortfolioItem({
+        ...baseItem,
+        beforePhotoUrl,
+        afterPhotoUrl,
+      })
+
       setPortfolioTitle('')
+      setPortfolioCategory('Completed Site Project')
       setPortfolioLocation(`${worker.locality}, ${worker.city}`)
       setPortfolioDuration('')
       setPortfolioSummary('')
+      setPortfolioVideoUrl('')
+      setBeforePhotoFile(null)
+      setBeforePreviewUrl(null)
+      setAfterPhotoFile(null)
+      setAfterPreviewUrl(null)
+      setPortfolioAiNotes('')
+      setPortfolioAiTip(null)
       setShowPortfolioForm(false)
       setStatusBanner('Work portfolio sample added to your KAAM-ID profile.')
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to add portfolio sample.')
+    } finally {
+      setIsAddingPortfolio(false)
+    }
+  }
+
+  const handleRemovePortfolioItem = async (itemIdOrIndex: string | number) => {
+    setActionError(null)
+    setStatusBanner(null)
+    setDeletingSampleId(itemIdOrIndex)
+    try {
+      await removeWorkerPortfolioItem(itemIdOrIndex)
+      setStatusBanner('Work portfolio sample removed.')
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to remove portfolio sample.')
+    } finally {
+      setDeletingSampleId(null)
     }
   }
 
   const handleWithdraw = async (applicationId: string) => {
     setActionError(null)
     setStatusBanner(null)
+    setWithdrawingAppId(applicationId)
     try {
       await supabaseService.withdrawApplication(worker.id, applicationId)
       setStatusBanner('Application withdrawn.')
       await loadApplications()
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to withdraw application.')
+    } finally {
+      setWithdrawingAppId(null)
     }
   }
 
@@ -435,9 +591,10 @@ export function WorkerDashboardPage() {
                       type="button"
                       role="radio"
                       aria-checked={active}
+                      disabled={isUpdatingAvailability}
                       onClick={() => void handleAvailabilityChange(option)}
                       className={cn(
-                        'cursor-pointer rounded-xl border px-3.5 py-3 text-left text-xs font-semibold transition sm:text-sm',
+                        'cursor-pointer rounded-xl border px-3.5 py-3 text-left text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm',
                         active
                           ? 'border-orange-500/60 bg-orange-500/20 text-white shadow-md shadow-orange-500/15'
                           : 'border-white/10 bg-[#060B18] text-slate-300 hover:border-white/25 hover:text-white'
@@ -849,18 +1006,42 @@ export function WorkerDashboardPage() {
               </p>
 
               <div className="mt-5 flex flex-col items-center rounded-2xl border border-white/10 bg-[#060B18] p-5 text-center">
-                <QrIdentityBadge kaamId={worker.kaamId} size="md" />
+                <QrIdentityBadge
+                  kaamId={worker.kaamId}
+                  profilePath={`/worker/${worker.id}`}
+                  size="md"
+                />
                 <p className="font-mono mt-3 text-sm font-bold text-white">{worker.kaamId}</p>
                 <p className="mt-0.5 text-xs text-orange-300">{worker.tradeTitle}</p>
+                <div className="mt-4 grid w-full grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyProfileLink()}
+                    className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-orange-500/40"
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    {copiedKaamLink ? 'Copied!' : 'Share QR URL'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowSkillCheck(true)}
+                    className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20"
+                  >
+                    <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                    {skillCheckPassed ? 'Verified ✓' : 'Skill Check'}
+                  </button>
+                </div>
                 <Link
                   to={`/worker/${worker.id}`}
-                  className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-orange-500/35 bg-orange-500/15 px-4 py-2 text-xs font-semibold text-orange-200 transition hover:bg-orange-500/25"
+                  className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-orange-500/35 bg-orange-500/15 px-4 py-2 text-xs font-semibold text-orange-200 transition hover:bg-orange-500/25"
                 >
                   Open Public Worker Profile
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
             </div>
+
+            <ActivityTimeline title="Notifications & Activity" events={activityEvents} />
 
             <div className="rounded-3xl border border-white/12 bg-[#0B1429]/95 p-6">
               <h2 className="font-display inline-flex items-center gap-2 text-lg font-bold text-white">
@@ -971,22 +1152,28 @@ export function WorkerDashboardPage() {
                         </div>
                       )}
 
-                      {app.status === 'accepted' && app.unlockedContact && (
-                        <div className="mt-3 rounded-xl border border-emerald-500/35 bg-emerald-500/12 p-3 text-xs text-emerald-100">
-                          <p className="font-bold text-emerald-300">
-                            Accepted — Customer Contact Unlocked
-                          </p>
-                          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
-                            <span className="inline-flex items-center gap-1">
-                              <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                              +91 {app.unlockedContact.mobile}
-                            </span>
-                            <span className="inline-flex items-center gap-1">
-                              <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                              {app.unlockedContact.email}
-                            </span>
+                      {app.status === 'accepted' && (
+                        app.unlockedContact ? (
+                          <div className="mt-3 rounded-xl border border-emerald-500/35 bg-emerald-500/12 p-3 text-xs text-emerald-100">
+                            <p className="font-bold text-emerald-300">
+                              Accepted — Customer Contact Unlocked
+                            </p>
+                            <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+                              <span className="inline-flex items-center gap-1">
+                                <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                                +91 {app.unlockedContact.mobile}
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                                {app.unlockedContact.email}
+                              </span>
+                            </div>
                           </div>
-                        </div>
+                        ) : (
+                          <div className="mt-3 rounded-xl border border-amber-500/35 bg-amber-500/12 p-3 text-xs text-amber-100">
+                            Accepted — contact details unavailable right now. Refresh to retry.
+                          </div>
+                        )
                       )}
                     </div>
 
@@ -994,10 +1181,11 @@ export function WorkerDashboardPage() {
                       <div className="mt-4 flex justify-end border-t border-white/10 pt-3">
                         <button
                           type="button"
+                          disabled={withdrawingAppId === app.id}
                           onClick={() => void handleWithdraw(app.id)}
-                          className="cursor-pointer text-xs font-semibold text-slate-400 hover:text-rose-300"
+                          className="cursor-pointer text-xs font-semibold text-slate-400 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          Withdraw Application
+                          {withdrawingAppId === app.id ? 'Withdrawing...' : 'Withdraw Application'}
                         </button>
                       </div>
                     )}
@@ -1033,7 +1221,37 @@ export function WorkerDashboardPage() {
               noValidate
               className="mt-5 rounded-2xl border border-white/10 bg-[#060B18] p-5"
             >
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="mb-4 rounded-xl border border-orange-500/25 bg-orange-500/8 p-3.5">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <label htmlFor="pf-ai-notes" className="sr-only">
+                    Rough project notes for AI portfolio builder
+                  </label>
+                  <input
+                    id="pf-ai-notes"
+                    type="text"
+                    value={portfolioAiNotes}
+                    onChange={(e) => setPortfolioAiNotes(e.target.value)}
+                    placeholder="Optional rough notes (e.g. Did 2BHK MCB upgrade + inverter wiring in 3 days)..."
+                    className={INPUT_BASE_CLASS}
+                  />
+                  <button
+                    type="button"
+                    disabled={isPolishingPortfolio}
+                    onClick={() => void handlePolishPortfolioWithAi()}
+                    className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-orange-500/40 bg-orange-500/15 px-3.5 py-2.5 text-xs font-bold text-orange-100 hover:bg-orange-500/25 disabled:opacity-60"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    {isPolishingPortfolio ? 'Polishing...' : 'Polish with Gemini AI'}
+                  </button>
+                </div>
+                {portfolioAiTip && (
+                  <p role="status" className="mt-2 text-xs text-emerald-300">
+                    {portfolioAiTip}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <FormField
                   id="pf-title"
                   label="Project Title"
@@ -1050,6 +1268,17 @@ export function WorkerDashboardPage() {
                     }}
                     placeholder="e.g. 3BHK Concealed Wiring"
                     className={cn(INPUT_BASE_CLASS, portfolioErrors.title && INPUT_ERROR_CLASS)}
+                  />
+                </FormField>
+
+                <FormField id="pf-category" label="Work Category">
+                  <input
+                    id="pf-category"
+                    type="text"
+                    value={portfolioCategory}
+                    onChange={(e) => setPortfolioCategory(e.target.value)}
+                    placeholder="e.g. Residential Wiring"
+                    className={INPUT_BASE_CLASS}
                   />
                 </FormField>
 
@@ -1112,6 +1341,77 @@ export function WorkerDashboardPage() {
                 />
               </FormField>
 
+              <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                <div>
+                  <span className="block text-xs font-semibold text-slate-300">
+                    Before Work Photo (Optional)
+                  </span>
+                  <div className="mt-1.5 flex items-center gap-3">
+                    {beforePreviewUrl && (
+                      <img
+                        src={beforePreviewUrl}
+                        alt="Before work preview"
+                        className="h-11 w-11 rounded-lg border border-white/15 object-cover"
+                      />
+                    )}
+                    <label
+                      htmlFor="pf-before-photo"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+                    >
+                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                      {beforePreviewUrl ? 'Change Before' : 'Upload Before'}
+                    </label>
+                    <input
+                      id="pf-before-photo"
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => void handlePortfolioPhotoSelect(e, 'before')}
+                      className="sr-only"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <span className="block text-xs font-semibold text-slate-300">
+                    After Completion Photo (Optional)
+                  </span>
+                  <div className="mt-1.5 flex items-center gap-3">
+                    {afterPreviewUrl && (
+                      <img
+                        src={afterPreviewUrl}
+                        alt="After completion preview"
+                        className="h-11 w-11 rounded-lg border border-emerald-500/35 object-cover"
+                      />
+                    )}
+                    <label
+                      htmlFor="pf-after-photo"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/12 px-3 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20"
+                    >
+                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                      {afterPreviewUrl ? 'Change After' : 'Upload After'}
+                    </label>
+                    <input
+                      id="pf-after-photo"
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => void handlePortfolioPhotoSelect(e, 'after')}
+                      className="sr-only"
+                    />
+                  </div>
+                </div>
+
+                <FormField id="pf-video-url" label="Work Video Link (Optional)">
+                  <input
+                    id="pf-video-url"
+                    type="url"
+                    value={portfolioVideoUrl}
+                    onChange={(e) => setPortfolioVideoUrl(e.target.value)}
+                    placeholder="https://..."
+                    className={INPUT_BASE_CLASS}
+                  />
+                </FormField>
+              </div>
+
               <div className="mt-4 flex justify-end gap-2.5">
                 <button
                   type="button"
@@ -1122,10 +1422,11 @@ export function WorkerDashboardPage() {
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-orange-500 px-4 py-2 text-xs font-bold text-white hover:bg-orange-600"
+                  disabled={isAddingPortfolio}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-orange-500 px-4 py-2 text-xs font-bold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Save Sample
+                  {isAddingPortfolio ? 'Saving...' : 'Save Sample'}
                 </button>
               </div>
             </form>
@@ -1143,44 +1444,25 @@ export function WorkerDashboardPage() {
             ) : (
               <div className="grid gap-4 md:grid-cols-2">
                 {worker.portfolioSamples.map((sample, index) => (
-                  <div
+                  <BeforeAfterPortfolioCard
                     key={sample.id ?? `${sample.title}-${index}`}
-                    className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#060B18] p-5"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-display text-base font-bold text-white">
-                          {sample.title}
-                        </h3>
-                        <span className="shrink-0 rounded-md bg-orange-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-orange-300">
-                          {sample.duration}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs text-slate-400">{sample.location}</p>
-                      <p className="mt-2.5 text-sm leading-relaxed text-slate-300">
-                        {sample.summary}
-                      </p>
-                    </div>
-
-                    <div className="mt-4 flex justify-end border-t border-white/10 pt-3">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void removeWorkerPortfolioItem(sample.id ?? index)
-                        }
-                        className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-slate-400 transition hover:text-rose-300"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Remove
-                      </button>
-                    </div>
-                  </div>
+                    sample={sample}
+                    isRemoving={deletingSampleId === (sample.id ?? index)}
+                    onRemove={() => void handleRemovePortfolioItem(sample.id ?? index)}
+                  />
                 ))}
               </div>
             )}
           </div>
         </div>
       </div>
+
+      <SkillAssessmentModal
+        categoryId={worker.categoryId}
+        open={showSkillCheck}
+        onClose={() => setShowSkillCheck(false)}
+        onPassed={() => setSkillCheckPassed(true)}
+      />
     </section>
   )
 }

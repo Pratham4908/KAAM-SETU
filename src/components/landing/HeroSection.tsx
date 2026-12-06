@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useLanguage } from '../../context/LanguageContext'
 import {
   BRAND_TAGLINE,
   ECOSYSTEM_HIGHLIGHTS,
@@ -30,6 +31,7 @@ const HERO_SHOWCASE_WORKERS = [
 ]
 
 export function HeroSection({ onInspectWorker }: HeroSectionProps) {
+  const { t } = useLanguage()
   const [selectedHeroIdx, setSelectedHeroIdx] = useState(0)
   const activeWorker = HERO_SHOWCASE_WORKERS[selectedHeroIdx] ?? SAMPLE_WORKERS[0]
 
@@ -52,24 +54,20 @@ export function HeroSection({ onInspectWorker }: HeroSectionProps) {
           <div className="lg:col-span-7">
             <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-4 py-1.5 text-xs font-semibold text-orange-200">
               <Sparkles className="h-3.5 w-3.5 text-orange-400" aria-hidden="true" />
-              <span>Bharat’s Digital Workforce Ecosystem</span>
+              <span>{t.hero.badge}</span>
               <span className="hidden text-orange-400/70 sm:inline">•</span>
-              <span className="hidden text-slate-300 sm:inline">Milestone 1 Showcase</span>
+              <span className="hidden text-slate-300 sm:inline">Gemini AI + Supabase</span>
             </div>
 
             <h1 className="font-display mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">
-              Har Hunar Ki Pehchaan.{' '}
+              {t.hero.titleLead}{' '}
               <span className="gradient-text-brand block sm:inline">
-                Har Worker Ko Kaam.
+                {t.hero.titleHighlight}
               </span>
             </h1>
 
             <p className="mt-6 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              India’s informal workforce builds our homes, factories, and cities—yet often lacks
-              a trusted digital identity or portfolio. <strong className="font-semibold text-white">KAAM-SETU</strong>{' '}
-              bridges skilled workers with homeowners, contractors, and businesses through
-              verifiable <span className="text-orange-300">QR KAAM-IDs</span>, work portfolios,
-              and transparent discovery.
+              {t.hero.subtitle}
             </p>
 
             {/* Primary & Secondary CTAs */}
@@ -78,16 +76,16 @@ export function HeroSection({ onInspectWorker }: HeroSectionProps) {
                 to="/register?role=worker"
                 className="gradient-bg-brand inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold text-white shadow-xl shadow-orange-500/25 transition hover:-translate-y-0.5 hover:shadow-orange-500/40 sm:text-base"
               >
-                Create Worker Identity
+                {t.hero.primaryCta}
                 <ArrowRight className="h-4.5 w-4.5" aria-hidden="true" />
               </Link>
 
               <Link
-                to="/#featured-workers"
+                to="/workers"
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#0D172E]/85 px-6 py-3.5 text-sm font-semibold text-slate-100 transition hover:border-orange-400/40 hover:bg-[#13203D] sm:text-base"
               >
                 <Briefcase className="h-4.5 w-4.5 text-orange-400" aria-hidden="true" />
-                Explore Skilled Workers
+                {t.hero.secondaryCta}
               </Link>
             </div>
 
@@ -95,15 +93,15 @@ export function HeroSection({ onInspectWorker }: HeroSectionProps) {
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-medium text-slate-400 sm:text-sm">
               <span className="inline-flex items-center gap-1.5 text-slate-300">
                 <ShieldCheck className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                Portable Skill Identity
+                {t.hero.pillar1}
               </span>
               <span className="inline-flex items-center gap-1.5 text-slate-300">
                 <QrCode className="h-4 w-4 text-orange-400" aria-hidden="true" />
-                QR-Ready Worker Profiles
+                {t.hero.pillar2}
               </span>
               <span className="inline-flex items-center gap-1.5 text-slate-300">
                 <BadgeCheck className="h-4 w-4 text-pink-400" aria-hidden="true" />
-                Built for Workers &amp; Customers
+                {t.hero.pillar3}
               </span>
             </div>
           </div>
@@ -172,7 +170,11 @@ export function HeroSection({ onInspectWorker }: HeroSectionProps) {
                     </div>
                   </div>
 
-                  <QrIdentityBadge kaamId={activeWorker.kaamId} size="sm" />
+                  <QrIdentityBadge
+                    kaamId={activeWorker.kaamId}
+                    profilePath={`/worker/${activeWorker.id}`}
+                    size="sm"
+                  />
                 </div>
 
                 {/* Metrics row */}

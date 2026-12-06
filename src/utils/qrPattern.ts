@@ -1,6 +1,31 @@
+import QRCode from 'qrcode'
+
+/**
+ * Builds a real ISO-compliant QR matrix for any URL or KAAM-ID string synchronously.
+ * Falls back cleanly to a deterministic 15x15 visual matrix only if payload is empty.
+ */
+export function buildRealQrMatrix(payload: string): boolean[][] {
+  const clean = payload.trim() || 'KAAM-SETU'
+  try {
+    const qr = QRCode.create(clean, { errorCorrectionLevel: 'M' })
+    const size = qr.modules.size
+    const data = qr.modules.data
+    const grid: boolean[][] = []
+    for (let r = 0; r < size; r += 1) {
+      const row: boolean[] = []
+      for (let c = 0; c < size; c += 1) {
+        row.push(Boolean(data[r * size + c]))
+      }
+      grid.push(row)
+    }
+    return grid
+  } catch {
+    return buildSampleQrMatrix(clean)
+  }
+}
+
 /**
  * Generates a deterministic 15x15 visual QR-style finder matrix from a KAAM-ID seed.
- * Used purely for the Milestone 1 sample Digital Identity preview card.
  */
 export function buildSampleQrMatrix(seed: string): boolean[][] {
   const size = 15
@@ -40,7 +65,7 @@ export function buildSampleQrMatrix(seed: string): boolean[][] {
       if (isReserved(r, c)) continue
       hash ^= (r * 31 + c * 17) & 0xff
       hash = Math.imul(hash, 16777619)
-      grid[r][c] = (Math.abs(hash) % 10) < 5
+      grid[r][c] = Math.abs(hash) % 10 < 5
     }
   }
 

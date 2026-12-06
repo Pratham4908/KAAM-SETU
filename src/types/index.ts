@@ -36,12 +36,24 @@ export interface WorkerCategory {
   accentTo: string
 }
 
+export type AppLocale = 'en' | 'hi' | 'mr'
+
+export type PreferredWorkType =
+  | 'Daily Wage'
+  | 'Contract / Project'
+  | 'Full-Time Site'
+  | 'Emergency / On-Call'
+
 export interface PortfolioHighlight {
   id?: string
   title: string
   location: string
   duration: string
   summary: string
+  workCategory?: string
+  beforePhotoUrl?: string
+  afterPhotoUrl?: string
+  videoUrl?: string
   createdAt?: string
 }
 
@@ -74,6 +86,7 @@ export interface WorkerProfile {
   reviewCount: number
   dailyRateInr: number
   availability: WorkerAvailability
+  preferredWorkType?: PreferredWorkType
   languages: string[]
   skills: string[]
   bio: string
@@ -134,6 +147,7 @@ export interface DemoWorkerAccount {
   languages: string[]
   bio: string
   availability: WorkerAvailability
+  preferredWorkType?: PreferredWorkType
   photoDataUrl?: string
   portfolioSamples: PortfolioHighlight[]
   createdAt: string
@@ -177,6 +191,7 @@ export interface WorkerRegistrationInput {
   city: string
   locality: string
   languages: string[]
+  preferredWorkType?: PreferredWorkType
   photoDataUrl?: string
   photoFile?: File | null
 }
@@ -298,4 +313,49 @@ export interface CreateReviewInput {
 export interface AuthRegistrationResult {
   user: DemoUser | null
   needsEmailConfirmation: boolean
+}
+
+export type AiSource = 'gemini-2.5-flash' | 'smart-fallback'
+
+export interface AiGeneratedWorkerProfile {
+  source: AiSource
+  categoryId: Exclude<TradeCategoryId, 'all'>
+  tradeTitle: string
+  skills: string[]
+  experienceYears: number
+  dailyRateInr: number
+  preferredWorkType: PreferredWorkType
+  city: string
+  locality: string
+  languages: string[]
+  bio: string
+}
+
+export interface AiEnhancedPortfolio {
+  source: AiSource
+  title: string
+  workCategory: string
+  duration: string
+  summary: string
+  verificationTip: string
+}
+
+export interface AiWorkerRecommendationItem {
+  workerId: string
+  matchScore: number
+  reason: string
+}
+
+export interface AiWorkerRecommendationResult {
+  source: AiSource
+  summary: string
+  recommendations: AiWorkerRecommendationItem[]
+}
+
+export interface AiJobPitchResult {
+  source: AiSource
+  fitScore: number
+  fitReason: string
+  suggestedRateInr: number
+  coverNote: string
 }

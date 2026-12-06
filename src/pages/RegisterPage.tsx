@@ -16,10 +16,13 @@ import {
 } from 'lucide-react'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { AiProfileAssistant } from '../components/ai/AiProfileAssistant'
 import { FormField, INPUT_BASE_CLASS, INPUT_ERROR_CLASS } from '../components/common/FormField'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 import { INDIAN_LANGUAGES, WORKER_CATEGORIES } from '../data/sampleLandingData'
 import type {
+  AiGeneratedWorkerProfile,
   CustomerRegistrationInput,
   TradeCategoryId,
   UserRole,
@@ -39,11 +42,11 @@ export function RegisterPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const { user, logout, registerWorker, registerCustomer } = useAuth()
+  const { t } = useLanguage()
 
-  const initialRole: UserRole =
+  const role: UserRole =
     searchParams.get('role') === 'customer' ? 'customer' : 'worker'
 
-  const [role, setRole] = useState<UserRole>(initialRole)
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -82,11 +85,29 @@ export function RegisterPage() {
   const activeCategory = WORKER_CATEGORIES.find((c) => c.id === categoryId)
 
   const handleRoleSwitch = (nextRole: UserRole) => {
-    setRole(nextRole)
     setSearchParams({ role: nextRole })
     setSubmitError(null)
     setWorkerErrors({})
     setCustomerErrors({})
+  }
+
+  const handleApplyAiProfile = (generated: AiGeneratedWorkerProfile) => {
+    setCategoryId(generated.categoryId)
+    setTradeTitleTouched(true)
+    setTradeTitle(generated.tradeTitle)
+    setSkills(generated.skills)
+    setExperienceYears(String(generated.experienceYears))
+    if (generated.city) setCity(generated.city)
+    if (generated.locality) setLocality(generated.locality)
+    if (generated.languages.length > 0) setLanguages(generated.languages)
+    setWorkerErrors((prev) => ({
+      ...prev,
+      categoryId: undefined,
+      tradeTitle: undefined,
+      skills: undefined,
+      experienceYears: undefined,
+      languages: undefined,
+    }))
   }
 
   const clearFieldError = (field: string) => {
@@ -280,15 +301,13 @@ export function RegisterPage() {
       <div className="relative mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
         <div className="text-center">
           <p className="text-xs font-bold tracking-widest text-orange-300 uppercase">
-            KAAM-SETU Onboarding
+            {t.register.eyebrow}
           </p>
           <h1 className="font-display mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Create Your <span className="gradient-text-brand">KAAM-SETU Account</span>
+            {t.register.titleLead}{' '}
+            <span className="gradient-text-brand">{t.register.titleHighlight}</span>
           </h1>
-          <p className="mt-2.5 text-sm text-slate-300 sm:text-base">
-            Register as a skilled worker to receive your digital KAAM-ID, or as a customer to post
-            jobs and hire trusted talent.
-          </p>
+          <p className="mt-2.5 text-sm text-slate-300 sm:text-base">{t.register.subtitle}</p>
         </div>
 
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/8 px-4 py-3 text-xs leading-relaxed text-emerald-100 sm:text-sm">
@@ -348,7 +367,7 @@ export function RegisterPage() {
               )}
             >
               <Hammer className="h-4 w-4" aria-hidden="true" />
-              Skilled Worker
+              {t.register.workerTab}
             </button>
             <button
               type="button"
@@ -363,9 +382,13 @@ export function RegisterPage() {
               )}
             >
               <Users className="h-4 w-4" aria-hidden="true" />
-              Customer / Client
+              {t.register.customerTab}
             </button>
           </div>
+
+          {role === 'worker' && (
+            <AiProfileAssistant onApplyProfile={handleApplyAiProfile} className="mt-6" />
+          )}
 
           {submitError && (
             <div
@@ -839,8 +862,8 @@ export function RegisterPage() {
               {isSubmitting
                 ? 'Creating Account...'
                 : role === 'worker'
-                  ? 'Register & Generate KAAM-ID'
-                  : 'Create Customer Account'}
+                  ? t.register.submitWorker
+                  : t.register.submitCustomer}
               <ArrowRight className="h-4.5 w-4.5" aria-hidden="true" />
             </button>
 

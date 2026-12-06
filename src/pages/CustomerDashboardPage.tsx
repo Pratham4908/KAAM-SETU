@@ -22,6 +22,8 @@ import {
 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { AiWorkerMatcher } from '../components/ai/AiWorkerMatcher'
+import { ActivityTimeline, type ActivityEventItem } from '../components/common/ActivityTimeline'
 import { FormField, INPUT_BASE_CLASS, INPUT_ERROR_CLASS } from '../components/common/FormField'
 import { StateFeedback } from '../components/common/StateFeedback'
 import { WorkerAvatar } from '../components/common/WorkerAvatar'
@@ -110,6 +112,9 @@ export function CustomerDashboardPage() {
   const [expandedJobId, setExpandedJobId] = useState<string | null>(null)
   const [confirmDeleteJobId, setConfirmDeleteJobId] = useState<string | null>(null)
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({})
+  const [managingAppId, setManagingAppId] = useState<string | null>(null)
+  const [savingWorkerId, setSavingWorkerId] = useState<string | null>(null)
+  const [updatingJobId, setUpdatingJobId] = useState<string | null>(null)
 
   // Post Job form state
   const [showPostJobForm, setShowPostJobForm] = useState(false)
@@ -150,6 +155,34 @@ export function CustomerDashboardPage() {
     () => allWorkers.filter((worker) => !customer.savedWorkerIds.includes(worker.id)).slice(0, 4),
     [allWorkers, customer.savedWorkerIds]
   )
+
+  const selectedJobCategoryMeta = WORKER_CATEGORIES.find((c) => c.id === jobCategory)
+
+  const activityEvents = useMemo<ActivityEventItem[]>(() => {
+    const items: ActivityEventItem[] = []
+    for (const job of jobs) {
+      items.push({
+        id: `job-${job.id}`,
+        title: `Posted: ${job.title}`,
+        detail: `${job.locality}, ${job.city} · Status: ${job.status.replace('_', ' ')} (${applicationsByJob[job.id]?.length ?? 0} applicants)`,
+        timestamp: job.updatedAt,
+        tone: job.status === 'open' ? 'highlight' : 'info',
+      })
+      for (const app of applicationsByJob[job.id] ?? []) {
+        items.push({
+          id: `app-${app.id}`,
+          title:
+            app.status === 'accepted'
+              ? `Accepted ${app.worker?.name ?? 'Worker'} (Contact Unlocked)`
+              : `Application ${app.status}: ${app.worker?.name ?? 'Worker'}`,
+          detail: `${job.title} · Proposed ₹${app.proposedRateInr.toLocaleString('en-IN')}`,
+          timestamp: app.updatedAt,
+          tone: app.status === 'accepted' ? 'success' : 'info',
+        })
+      }
+    }
+    return items.sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+  }, [jobs, applicationsByJob])
 
   const openEditProfile = () => {
     setFullName(customer.fullName)
@@ -194,6 +227,7 @@ export function CustomerDashboardPage() {
   const handleToggleSave = async (workerId: string, workerName: string) => {
     setActionError(null)
     setStatusBanner(null)
+    setSavingWorkerId(workerId)
     try {
       const updated = await toggleSavedWorker(workerId)
       const isNowSaved = updated.savedWorkerIds.includes(workerId)
@@ -204,6 +238,8 @@ export function CustomerDashboardPage() {
       )
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to update saved workers.')
+    } finally {
+      setSavingWorkerId(null)
     }
   }
 
@@ -265,18 +301,22 @@ export function CustomerDashboardPage() {
   const handleJobStatusChange = async (jobId: string, nextStatus: JobStatus) => {
     setActionError(null)
     setStatusBanner(null)
+    setUpdatingJobId(jobId)
     try {
       await supabaseService.updateJobStatus(customer.id, jobId, nextStatus)
       setStatusBanner(`Job status updated to "${nextStatus}".`)
       await loadDashboardData()
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to update job status.')
+    } finally {
+      setUpdatingJobId(null)
     }
   }
 
   const handleDeleteJob = async (jobId: string) => {
     setActionError(null)
     setStatusBanner(null)
+    setUpdatingJobId(jobId)
     try {
       await supabaseService.deleteJob(customer.id, jobId)
       setConfirmDeleteJobId(null)
@@ -284,6 +324,8 @@ export function CustomerDashboardPage() {
       await loadDashboardData()
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to delete job.')
+    } finally {
+      setUpdatingJobId(null)
     }
   }
 
@@ -293,6 +335,7 @@ export function CustomerDashboardPage() {
   ) => {
     setActionError(null)
     setStatusBanner(null)
+    setManagingAppId(app.id)
     try {
       const note = noteDrafts[app.id] ?? app.customerNote
       await supabaseService.manageApplication(app.id, nextStatus, note)
@@ -304,6 +347,8 @@ export function CustomerDashboardPage() {
       await loadDashboardData()
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to update application.')
+    } finally {
+      setManagingAppId(null)
     }
   }
 
@@ -461,6 +506,11 @@ export function CustomerDashboardPage() {
                   label="Budget (₹)"
                   required
                   error={jobErrors.budgetInr}
+                  hint={
+                    selectedJobCategoryMeta
+                      ? `Fair-pay guide: ${selectedJobCategoryMeta.typicalRateRange}`
+                      : undefined
+                  }
                 >
                   <input
                     id="job-budget"
@@ -615,6 +665,8 @@ export function CustomerDashboardPage() {
         )}
 
         {/* Main Grid */}
+        <AiWorkerMatcher workers={allWorkers} />
+
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
           {/* Left: My Job Postings + Applicants + Saved Workers */}
           <div className="space-y-6 lg:col-span-8">
@@ -706,10 +758,11 @@ export function CustomerDashboardPage() {
                               <select
                                 id={`status-${job.id}`}
                                 value={job.status}
+                                disabled={updatingJobId === job.id}
                                 onChange={(e) =>
                                   void handleJobStatusChange(job.id, e.target.value as JobStatus)
                                 }
-                                className="rounded-lg border border-white/15 bg-[#0B1429] px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:border-orange-500/60 focus:outline-none"
+                                className="rounded-lg border border-white/15 bg-[#0B1429] px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:border-orange-500/60 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                               >
                                 <option value="open">Open</option>
                                 <option value="in_progress">In Progress</option>
@@ -833,22 +886,28 @@ export function CustomerDashboardPage() {
                                       {app.coverNote}
                                     </p>
 
-                                    {app.status === 'accepted' && app.unlockedContact && (
-                                      <div className="mt-3 rounded-xl border border-emerald-500/35 bg-emerald-500/12 p-3 text-xs text-emerald-100">
-                                        <p className="font-bold text-emerald-300">
-                                          Worker Contact Unlocked
-                                        </p>
-                                        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                                          <span className="inline-flex items-center gap-1">
-                                            <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                                            +91 {app.unlockedContact.mobile}
-                                          </span>
-                                          <span className="inline-flex items-center gap-1">
-                                            <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                                            {app.unlockedContact.email}
-                                          </span>
+                                    {app.status === 'accepted' && (
+                                      app.unlockedContact ? (
+                                        <div className="mt-3 rounded-xl border border-emerald-500/35 bg-emerald-500/12 p-3 text-xs text-emerald-100">
+                                          <p className="font-bold text-emerald-300">
+                                            Worker Contact Unlocked
+                                          </p>
+                                          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                                            <span className="inline-flex items-center gap-1">
+                                              <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                                              +91 {app.unlockedContact.mobile}
+                                            </span>
+                                            <span className="inline-flex items-center gap-1">
+                                              <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                                              {app.unlockedContact.email}
+                                            </span>
+                                          </div>
                                         </div>
-                                      </div>
+                                      ) : (
+                                        <div className="mt-3 rounded-xl border border-amber-500/35 bg-amber-500/12 p-3 text-xs text-amber-100">
+                                          Accepted — contact details unavailable right now. Refresh to retry.
+                                        </div>
+                                      )
                                     )}
 
                                     {app.status !== 'withdrawn' && (
@@ -882,30 +941,33 @@ export function CustomerDashboardPage() {
                                           <div className="flex flex-wrap gap-2">
                                             <button
                                               type="button"
+                                              disabled={managingAppId === app.id}
                                               onClick={() =>
                                                 void handleManageApplication(app, 'shortlisted')
                                               }
-                                              className="cursor-pointer rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25"
+                                              className="cursor-pointer rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 disabled:cursor-not-allowed disabled:opacity-50"
                                             >
-                                              Shortlist
+                                              {managingAppId === app.id ? 'Updating...' : 'Shortlist'}
                                             </button>
                                             <button
                                               type="button"
+                                              disabled={managingAppId === app.id}
                                               onClick={() =>
                                                 void handleManageApplication(app, 'accepted')
                                               }
-                                              className="cursor-pointer rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                                              className="cursor-pointer rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-50"
                                             >
-                                              Accept
+                                              {managingAppId === app.id ? 'Updating...' : 'Accept'}
                                             </button>
                                             <button
                                               type="button"
+                                              disabled={managingAppId === app.id}
                                               onClick={() =>
                                                 void handleManageApplication(app, 'rejected')
                                               }
-                                              className="cursor-pointer rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/25"
+                                              className="cursor-pointer rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 disabled:cursor-not-allowed disabled:opacity-50"
                                             >
-                                              Reject
+                                              {managingAppId === app.id ? 'Updating...' : 'Reject'}
                                             </button>
                                           </div>
                                         </div>
@@ -998,11 +1060,12 @@ export function CustomerDashboardPage() {
                           </Link>
                           <button
                             type="button"
+                            disabled={savingWorkerId === worker.id}
                             onClick={() => void handleToggleSave(worker.id, worker.name)}
-                            className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-slate-400 hover:text-rose-300"
+                            className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-slate-400 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Remove
+                            {savingWorkerId === worker.id ? 'Removing...' : 'Remove'}
                           </button>
                         </div>
                       </div>
@@ -1035,11 +1098,12 @@ export function CustomerDashboardPage() {
                         </div>
                         <button
                           type="button"
+                          disabled={savingWorkerId === worker.id}
                           onClick={() => void handleToggleSave(worker.id, worker.name)}
-                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-orange-500/35 bg-orange-500/12 px-2.5 py-1.5 text-xs font-semibold text-orange-200 transition hover:bg-orange-500/25"
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-orange-500/35 bg-orange-500/12 px-2.5 py-1.5 text-xs font-semibold text-orange-200 transition hover:bg-orange-500/25 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-                          Save
+                          {savingWorkerId === worker.id ? 'Saving...' : 'Save'}
                         </button>
                       </div>
                     ))}
@@ -1049,8 +1113,10 @@ export function CustomerDashboardPage() {
             </div>
           </div>
 
-          {/* Right: Profile Management & Search CTA */}
+          {/* Right: AI Worker Matcher, Notifications & Profile Management */}
           <div className="space-y-6 lg:col-span-4">
+            <ActivityTimeline title="Hiring Activity & Notifications" events={activityEvents} />
+
             <div className="rounded-3xl border border-orange-500/25 bg-gradient-to-br from-[#0F1B36] to-[#0B1429] p-6">
               <h2 className="font-display text-lg font-bold text-white">
                 Search Skilled Workers

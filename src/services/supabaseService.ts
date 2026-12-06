@@ -26,6 +26,7 @@ import type {
   WorkerRegistrationInput,
   WorkerReview,
 } from '../types'
+import { decodePortfolioItem, encodePortfolioSummary } from '../utils/portfolioMeta'
 import { normalizeIndianMobile } from '../utils/validation'
 
 type WorkerCategoryExcludeAll = Exclude<TradeCategoryId, 'all'>
@@ -55,42 +56,148 @@ function pickGradient(seed: string): string {
   return AVATAR_GRADIENTS[acc % AVATAR_GRADIENTS.length]
 }
 
-function formatSupabaseError(error: unknown, fallback: string): Error {
+export function formatSupabaseError(error: unknown, fallback: string): Error {
   if (error && typeof error === 'object') {
-    const errObj = error as { message?: string; code?: string; details?: string }
-    const msg = errObj.message ?? fallback
+    const errObj = error as {
+      message?: string
+      code?: string
+      details?: string
+      status?: number
+      name?: string
+    }
+    const rawMsg = errObj.message?.trim() ?? ''
+    let msg = rawMsg || fallback
+    if (rawMsg.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(rawMsg) as {
+          msg?: string
+          message?: string
+          error_description?: string
+        }
+        msg = parsed.msg || parsed.message || parsed.error_description || fallback
+      } catch {
+        // Keep rawMsg if it is not valid JSON
+      }
+    }
+    const lower = msg.toLowerCase()
+    const code = errObj.code?.toLowerCase() ?? ''
+    const status = typeof errObj.status === 'number' ? errObj.status : undefined
+    const isGenuineNetworkError =
+      lower.includes('failed to fetch') ||
+      lower.includes('networkerror') ||
+      lower.includes('load failed') ||
+      lower.includes('fetch failed') ||
+      lower.includes('network request failed') ||
+      (errObj.name === 'AuthRetryableFetchError' && (status === undefined || status === 0))
 
-    if (msg.includes('User already registered')) {
+    if (isGenuineNetworkError) {
+      return new Error(
+        'Network error reaching authentication service. Please check your connection and try again.'
+      )
+    }
+    if (code === 'user_already_exists' || lower.includes('user already registered')) {
       return new Error('An account with this email address is already registered. Please sign in.')
     }
-    if (msg.includes('Invalid login credentials')) {
+    if (code === 'invalid_credentials' || lower.includes('invalid login credentials')) {
       return new Error('Invalid email or password. Please check your credentials and try again.')
     }
-    if (msg.includes('Email not confirmed')) {
+    if (code === 'email_not_confirmed' || lower.includes('email not confirmed')) {
       return new Error(
-        'Please confirm your email address via the link sent to your inbox before signing in.'
+        'Please confirm your email address via the verification link sent to your inbox before signing in.'
+      )
+    }
+    if (
+      code === 'over_email_send_rate_limit' ||
+      code === 'over_request_rate_limit' ||
+      lower.includes('rate limit') ||
+      lower.includes('only request this after')
+    ) {
+      return new Error(
+        'Too many email or sign-in attempts. Please wait a minute before trying again.'
+      )
+    }
+    if (code === 'weak_password' || lower.includes('password should be at least')) {
+      return new Error('Password must be at least 6 characters long.')
+    }
+    if (code === 'otp_expired' || lower.includes('link is invalid or has expired')) {
+      return new Error(
+        'This email verification link has expired or is invalid. Please sign in or register again.'
+      )
+    }
+    if (lower.includes('database error saving new user')) {
+      return new Error(
+        'Unable to complete registration. Your mobile number may already be registered with another account, or your profile details could not be saved.'
       )
     }
     if (msg.includes('already registered with another KAAM-SETU account') || errObj.code === '23505') {
-      if (msg.toLowerCase().includes('mobile')) {
+      if (lower.includes('mobile')) {
         return new Error('This mobile number is already registered with another account.')
       }
-      if (msg.toLowerCase().includes('job_applications')) {
+      if (lower.includes('job_applications')) {
         return new Error('You have already applied to this job.')
       }
       return new Error(msg)
+    }
+    if (status !== undefined && status >= 500) {
+      if (status >= 502) {
+        return new Error(
+          'Authentication service is temporarily unavailable. Please try again in a moment.'
+        )
+      }
+      if (!rawMsg || rawMsg === '{}' || /^http\s*\d+$/i.test(rawMsg)) {
+        return new Error(fallback)
+      }
     }
     return new Error(msg)
   }
   return new Error(fallback)
 }
 
-async function uploadAvatarToStorage(userId: string, file: File): Promise<string> {
-  const filePath = `${userId}/avatar-${Date.now()}.jpg`
+function isInvalidAuthTokenError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const errObj = error as { status?: number; code?: string; name?: string }
+  if (errObj.name === 'AuthRetryableFetchError') return false
+  if (errObj.status === 401 || errObj.status === 403) return true
+  const code = errObj.code?.toLowerCase() ?? ''
+  return (
+    code === 'user_not_found' ||
+    code === 'bad_jwt' ||
+    code === 'session_not_found' ||
+    code === 'session_expired'
+  )
+}
+
+async function uploadPortfolioMediaToStorage(
+  userId: string,
+  file: File,
+  tag: 'before' | 'after'
+): Promise<string> {
+  const mime = file.type || 'image/jpeg'
+  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
+  const filePath = `${userId}/portfolio-${tag}-${Date.now()}.${ext}`
   const { error: uploadError } = await supabase.storage
     .from('avatars')
     .upload(filePath, file, {
-      contentType: file.type || 'image/jpeg',
+      contentType: mime,
+      upsert: true,
+    })
+
+  if (uploadError) {
+    throw formatSupabaseError(uploadError, 'Failed to upload project showcase photo.')
+  }
+
+  const { data } = supabase.storage.from('avatars').getPublicUrl(filePath)
+  return data.publicUrl
+}
+
+async function uploadAvatarToStorage(userId: string, file: File): Promise<string> {
+  const mime = file.type || 'image/jpeg'
+  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
+  const filePath = `${userId}/avatar-${Date.now()}.${ext}`
+  const { error: uploadError } = await supabase.storage
+    .from('avatars')
+    .upload(filePath, file, {
+      contentType: mime,
       upsert: true,
     })
 
@@ -172,14 +279,16 @@ async function loadAccountByUserId(userId: string, authEmail?: string): Promise<
       bio: workerRow.bio ?? '',
       availability: workerRow.availability as WorkerAvailability,
       photoDataUrl: profile.avatar_url ?? undefined,
-      portfolioSamples: (portfolioRows ?? []).map((item) => ({
-        id: item.id,
-        title: item.title,
-        location: item.location,
-        duration: item.duration,
-        summary: item.summary,
-        createdAt: item.created_at,
-      })),
+      portfolioSamples: (portfolioRows ?? []).map((item) =>
+        decodePortfolioItem({
+          id: item.id,
+          title: item.title,
+          location: item.location,
+          duration: item.duration,
+          summary: item.summary,
+          createdAt: item.created_at,
+        })
+      ),
       createdAt: profile.created_at,
       updatedAt: profile.updated_at,
     }
@@ -231,7 +340,9 @@ export const supabaseService = {
     } = await supabase.auth.getUser()
 
     if (authUserError || !authUser) {
-      await supabase.auth.signOut()
+      if (isInvalidAuthTokenError(authUserError) || (!authUserError && !authUser)) {
+        await supabase.auth.signOut({ scope: 'local' })
+      }
       return { session: null, user: null }
     }
 
@@ -372,7 +483,7 @@ export const supabaseService = {
   async logout(): Promise<void> {
     const { error } = await supabase.auth.signOut()
     if (error) {
-      throw formatSupabaseError(error, 'Failed to sign out.')
+      await supabase.auth.signOut({ scope: 'local' })
     }
   },
 
@@ -455,16 +566,31 @@ export const supabaseService = {
     return updated
   },
 
+  async uploadPortfolioImage(
+    userId: string,
+    file: File,
+    tag: 'before' | 'after'
+  ): Promise<string> {
+    return uploadPortfolioMediaToStorage(userId, file, tag)
+  },
+
   async addWorkerPortfolioItem(
     userId: string,
     item: PortfolioHighlight
   ): Promise<DemoWorkerAccount> {
+    const encodedSummary = encodePortfolioSummary(item.summary, {
+      workCategory: item.workCategory,
+      beforePhotoUrl: item.beforePhotoUrl,
+      afterPhotoUrl: item.afterPhotoUrl,
+      videoUrl: item.videoUrl,
+    })
+
     const { error } = await supabase.from('portfolio_items').insert({
       worker_id: userId,
       title: item.title.trim(),
       location: item.location.trim(),
       duration: item.duration.trim(),
-      summary: item.summary.trim(),
+      summary: encodedSummary,
     })
 
     if (error) {
@@ -641,14 +767,16 @@ export const supabaseService = {
           : 0
 
       const portfolioSamples = Array.isArray(row.portfolio_items)
-        ? row.portfolio_items.map((p) => ({
-            id: p.id,
-            title: p.title,
-            location: p.location,
-            duration: p.duration,
-            summary: p.summary,
-            createdAt: p.created_at,
-          }))
+        ? row.portfolio_items.map((p) =>
+            decodePortfolioItem({
+              id: p.id,
+              title: p.title,
+              location: p.location,
+              duration: p.duration,
+              summary: p.summary,
+              createdAt: p.created_at,
+            })
+          )
         : []
 
       const latest = portfolioSamples[0]
@@ -784,14 +912,16 @@ export const supabaseService = {
 
     const portfolioSamples = Array.isArray(row.portfolio_items)
       ? row.portfolio_items
-          .map((p) => ({
-            id: p.id,
-            title: p.title,
-            location: p.location,
-            duration: p.duration,
-            summary: p.summary,
-            createdAt: p.created_at,
-          }))
+          .map((p) =>
+            decodePortfolioItem({
+              id: p.id,
+              title: p.title,
+              location: p.location,
+              duration: p.duration,
+              summary: p.summary,
+              createdAt: p.created_at,
+            })
+          )
           .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
       : []
 
@@ -935,26 +1065,36 @@ export const supabaseService = {
     jobId: string,
     status: JobStatus
   ): Promise<void> {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('jobs')
       .update({ status })
       .eq('id', jobId)
       .eq('customer_id', customerId)
+      .select('id')
+      .maybeSingle()
 
     if (error) {
       throw formatSupabaseError(error, 'Unable to update job status.')
     }
+    if (!data) {
+      throw new Error('Job posting not found or you do not have permission to update it.')
+    }
   },
 
   async deleteJob(customerId: string, jobId: string): Promise<void> {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('jobs')
       .delete()
       .eq('id', jobId)
       .eq('customer_id', customerId)
+      .select('id')
+      .maybeSingle()
 
     if (error) {
       throw formatSupabaseError(error, 'Unable to delete job.')
+    }
+    if (!data) {
+      throw new Error('Job posting not found or you do not have permission to delete it.')
     }
   },
 
@@ -1021,10 +1161,14 @@ export const supabaseService = {
 
       const contactByWorkerId: Record<string, UnlockedContact> = {}
       if (acceptedWorkerIds.length > 0) {
-        const { data: contacts } = await supabase
+        const { data: contacts, error: contactError } = await supabase
           .from('user_contacts')
           .select('user_id, email, mobile')
           .in('user_id', acceptedWorkerIds)
+
+        if (contactError) {
+          throw formatSupabaseError(contactError, 'Unable to load unlocked worker contact details.')
+        }
 
         for (const c of contacts ?? []) {
           contactByWorkerId[c.user_id] = { email: c.email, mobile: c.mobile }
@@ -1146,10 +1290,14 @@ export const supabaseService = {
 
     const contactByCustomerId: Record<string, UnlockedContact> = {}
     if (acceptedCustomerIds.length > 0) {
-      const { data: contacts } = await supabase
+      const { data: contacts, error: contactError } = await supabase
         .from('user_contacts')
         .select('user_id, email, mobile')
         .in('user_id', acceptedCustomerIds)
+
+      if (contactError) {
+        throw formatSupabaseError(contactError, 'Unable to load unlocked customer contact details.')
+      }
 
       for (const c of contacts ?? []) {
         contactByCustomerId[c.user_id] = { email: c.email, mobile: c.mobile }
@@ -1236,14 +1384,19 @@ export const supabaseService = {
   },
 
   async withdrawApplication(workerId: string, applicationId: string): Promise<void> {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('job_applications')
       .update({ status: 'withdrawn' })
       .eq('id', applicationId)
       .eq('worker_id', workerId)
+      .select('id')
+      .maybeSingle()
 
     if (error) {
       throw formatSupabaseError(error, 'Unable to withdraw application.')
+    }
+    if (!data) {
+      throw new Error('Application not found or cannot be withdrawn.')
     }
   },
 
@@ -1252,16 +1405,21 @@ export const supabaseService = {
     status: Exclude<JobApplicationStatus, 'withdrawn'>,
     customerNote: string
   ): Promise<void> {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('job_applications')
       .update({
         status,
         customer_note: customerNote.trim(),
       })
       .eq('id', applicationId)
+      .select('id')
+      .maybeSingle()
 
     if (error) {
       throw formatSupabaseError(error, 'Unable to update application status.')
+    }
+    if (!data) {
+      throw new Error('Application not found or you do not have permission to manage it.')
     }
   },
 }

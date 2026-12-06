@@ -6,6 +6,7 @@ import { StateFeedback } from './components/common/StateFeedback'
 import { MainLayout } from './components/layout/MainLayout'
 import { ScrollManager } from './components/layout/ScrollManager'
 import { AuthProvider } from './context/AuthContext'
+import { LanguageProvider } from './context/LanguageContext'
 import { HomePage } from './pages/HomePage'
 
 const RegisterPage = lazy(() =>
@@ -48,39 +49,41 @@ function RouteFallback() {
 
 export function App() {
   return (
-    <AuthProvider>
-      <ScrollManager />
-      <MainLayout>
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route
-              path="/worker-dashboard"
-              element={
-                <ProtectedRoute allowedRole="worker">
-                  <WorkerDashboardPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/customer-dashboard"
-              element={
-                <ProtectedRoute allowedRole="customer">
-                  <CustomerDashboardPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="/worker/:id" element={<WorkerProfilePage />} />
-            <Route path="/workers" element={<WorkersDirectoryPage />} />
-            <Route path="/jobs" element={<JobsMarketplacePage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </Suspense>
-      </MainLayout>
-      <Analytics />
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <ScrollManager />
+        <MainLayout>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route
+                path="/worker-dashboard"
+                element={
+                  <ProtectedRoute allowedRole="worker">
+                    <WorkerDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/customer-dashboard"
+                element={
+                  <ProtectedRoute allowedRole="customer">
+                    <CustomerDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/worker/:id" element={<WorkerProfilePage />} />
+              <Route path="/workers" element={<WorkersDirectoryPage />} />
+              <Route path="/jobs" element={<JobsMarketplacePage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
+        </MainLayout>
+        <Analytics />
+      </AuthProvider>
+    </LanguageProvider>
   )
 }
 

@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react'
+import { useLanguage } from '../../context/LanguageContext'
 import { SAMPLE_WORKERS, WORKER_CATEGORIES } from '../../data/sampleLandingData'
 import type { TradeCategoryId } from '../../types'
 import { cn } from '../../utils/cn'
@@ -14,6 +15,7 @@ export function CategoriesSection({
   selectedCategory,
   onSelectCategory,
 }: CategoriesSectionProps) {
+  const { t } = useLanguage()
   const getSampleCount = (categoryId: Exclude<TradeCategoryId, 'all'>) =>
     SAMPLE_WORKERS.filter((worker) => worker.categoryId === categoryId).length
 
@@ -24,10 +26,10 @@ export function CategoriesSection({
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeader
-          eyebrow="Worker Categories"
-          title="Skilled Trades Across"
-          highlight="Every Indian City"
-          description="From bijli mistris and rajmistris to solar rooftop specialists—select any trade below to filter our sample worker showcase."
+          eyebrow={t.categories.eyebrow}
+          title={t.categories.title}
+          highlight={t.categories.highlight}
+          description={t.categories.description}
         />
 
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

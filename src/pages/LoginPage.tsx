@@ -11,6 +11,20 @@ interface LoginLocationState {
   authNotice?: string
 }
 
+function getAuthRedirectErrorMessage(search: string, hash: string): string | null {
+  const queryParams = new URLSearchParams(search)
+  const hashParams = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash)
+  const errorCode = hashParams.get('error_code') ?? queryParams.get('error_code')
+  const errorDesc =
+    hashParams.get('error_description') ?? queryParams.get('error_description')
+
+  if (!errorCode && !errorDesc) return null
+  if (errorCode === 'otp_expired' || errorDesc?.toLowerCase().includes('expired')) {
+    return 'Your email confirmation link has expired or was already used. Please sign in or register again.'
+  }
+  return errorDesc ?? 'Authentication verification could not be completed. Please try signing in.'
+}
+
 export function LoginPage() {
   const { user, isInitializing, login } = useAuth()
   const navigate = useNavigate()
@@ -21,10 +35,29 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<FieldErrors<'email' | 'password'>>({})
-  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [submitError, setSubmitError] = useState<string | null>(() =>
+    getAuthRedirectErrorMessage(location.search, location.hash)
+  )
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  if (!isInitializing && user) {
+  if (isInitializing) {
+    return (
+      <section className="mx-auto max-w-lg px-4 py-16 sm:px-6">
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-3xl border border-white/15 bg-[#0B1429]/95 p-8 text-center shadow-2xl"
+        >
+          <p className="font-display text-lg font-bold text-white">Verifying session</p>
+          <p className="mt-2 text-sm text-slate-300">
+            Checking your KAAM-SETU Supabase session...
+          </p>
+        </div>
+      </section>
+    )
+  }
+
+  if (user) {
     const target = user.role === 'worker' ? '/worker-dashboard' : '/customer-dashboard'
     return <Navigate to={target} replace />
   }

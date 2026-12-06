@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -50,11 +51,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<DemoUser | null>(null)
   const [session, setSession] = useState<AppSession | null>(null)
   const [isInitializing, setIsInitializing] = useState(true)
+  const skipNextSignedInSyncRef = useRef(false)
 
   const syncFromSupabase = useCallback(async () => {
-    const result = await supabaseService.getSessionAndUser()
-    setSession(result.session)
-    setUser(result.user)
+    try {
+      const result = await supabaseService.getSessionAndUser()
+      setSession(result.session)
+      setUser(result.user)
+    } catch {
+      // Preserve current auth state on transient sync hiccups; explicit login/logout updates directly.
+    }
   }, [])
 
   useEffect(() => {
@@ -87,6 +93,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null)
         return
       }
+      if (event === 'SIGNED_IN' && skipNextSignedInSyncRef.current) {
+        skipNextSignedInSyncRef.current = false
+        return
+      }
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
         // Defer DB fetch off the synchronous auth callback to avoid lock contention.
         setTimeout(() => {
@@ -104,32 +114,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [syncFromSupabase])
 
   const registerWorker = useCallback(async (input: WorkerRegistrationInput) => {
-    const result = await supabaseService.registerWorker(input)
-    if (result.user) {
-      await syncFromSupabase()
+    skipNextSignedInSyncRef.current = true
+    try {
+      const result = await supabaseService.registerWorker(input)
+      if (result.user) {
+        await syncFromSupabase()
+      } else {
+        skipNextSignedInSyncRef.current = false
+      }
+      return result
+    } catch (error) {
+      skipNextSignedInSyncRef.current = false
+      throw error
     }
-    return result
   }, [syncFromSupabase])
 
   const registerCustomer = useCallback(async (input: CustomerRegistrationInput) => {
-    const result = await supabaseService.registerCustomer(input)
-    if (result.user) {
-      await syncFromSupabase()
+    skipNextSignedInSyncRef.current = true
+    try {
+      const result = await supabaseService.registerCustomer(input)
+      if (result.user) {
+        await syncFromSupabase()
+      } else {
+        skipNextSignedInSyncRef.current = false
+      }
+      return result
+    } catch (error) {
+      skipNextSignedInSyncRef.current = false
+      throw error
     }
-    return result
   }, [syncFromSupabase])
 
   const login = useCallback(async (input: LoginInput) => {
-    const result = await supabaseService.login(input)
-    setSession(result.session)
-    setUser(result.user)
-    return result.user
+    skipNextSignedInSyncRef.current = true
+    try {
+      const result = await supabaseService.login(input)
+      setSession(result.session)
+      setUser(result.user)
+      return result.user
+    } catch (error) {
+      skipNextSignedInSyncRef.current = false
+      throw error
+    }
   }, [])
 
   const logout = useCallback(async () => {
-    await supabaseService.logout()
-    setSession(null)
-    setUser(null)
+    try {
+      await supabaseService.logout()
+    } finally {
+      setSession(null)
+      setUser(null)
+    }
   }, [])
 
   const updateWorkerProfile = useCallback(

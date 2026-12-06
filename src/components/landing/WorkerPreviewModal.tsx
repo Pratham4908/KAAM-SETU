@@ -96,7 +96,11 @@ export function WorkerPreviewModal({ worker, onClose }: WorkerPreviewModalProps)
           </div>
 
           <div className="flex shrink-0 flex-col items-start sm:items-center">
-            <QrIdentityBadge kaamId={worker.kaamId} size="md" />
+            <QrIdentityBadge
+              kaamId={worker.kaamId}
+              profilePath={`/worker/${worker.id}`}
+              size="md"
+            />
             <span className="mt-1.5 text-[10px] font-medium tracking-wider text-slate-400 uppercase">
               Sample QR Card
             </span>
@@ -169,7 +173,7 @@ export function WorkerPreviewModal({ worker, onClose }: WorkerPreviewModalProps)
         {/* Footer note & actions */}
         <div className="mt-6 flex flex-col items-stretch justify-between gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center">
           <p className="text-xs text-slate-400">
-            Live verification &amp; direct booking arrive with Supabase integration in a later milestone.
+            Scan the QR badge or open the full profile to view KAAM-ID portfolio evidence.
           </p>
           <div className="flex gap-2.5">
             <button
