@@ -20,6 +20,7 @@ import { AiProfileAssistant } from '../components/ai/AiProfileAssistant'
 import { FormField, INPUT_BASE_CLASS, INPUT_ERROR_CLASS } from '../components/common/FormField'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
+import { isSupabaseConfigured, SUPABASE_CONFIG_ERROR } from '../lib/supabase'
 import { INDIAN_LANGUAGES, WORKER_CATEGORIES } from '../data/sampleLandingData'
 import type {
   AiGeneratedWorkerProfile,
@@ -388,6 +389,16 @@ export function RegisterPage() {
 
           {role === 'worker' && (
             <AiProfileAssistant onApplyProfile={handleApplyAiProfile} className="mt-6" />
+          )}
+
+          {isSupabaseConfigured === false && (
+            <div
+              role="alert"
+              className="mt-6 flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/12 px-4 py-3 text-xs font-medium text-amber-200 sm:text-sm"
+            >
+              <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-amber-400" aria-hidden="true" />
+              <span>{SUPABASE_CONFIG_ERROR}</span>
+            </div>
           )}
 
           {submitError && (

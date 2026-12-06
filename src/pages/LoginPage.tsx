@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { FormField, INPUT_BASE_CLASS, INPUT_ERROR_CLASS } from '../components/common/FormField'
 import { useAuth } from '../context/AuthContext'
+import { isSupabaseConfigured, SUPABASE_CONFIG_ERROR } from '../lib/supabase'
 import { cn } from '../utils/cn'
 import { validateLogin, type FieldErrors } from '../utils/validation'
 
@@ -115,6 +116,16 @@ export function LoginPage() {
             </span>
           </div>
         </div>
+
+        {isSupabaseConfigured === false && (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/12 px-4 py-3 text-xs font-medium text-amber-200 sm:text-sm"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+            <span>{SUPABASE_CONFIG_ERROR}</span>
+          </div>
+        )}
 
         {locationState?.authNotice && (
           <div
